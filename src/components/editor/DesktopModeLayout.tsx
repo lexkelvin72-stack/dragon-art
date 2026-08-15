@@ -500,54 +500,56 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
   };
 
   return (
-    <div className="flex items-center h-[28px] bg-[#1e1e23] border-b border-[#333] px-2 relative z-50 shrink-0" ref={menuRef}>
+    <div className="flex items-center h-[32px] sm:h-[28px] bg-[#1e1e23] border-b border-[#333] px-1 sm:px-2 relative z-50 shrink-0 overflow-x-auto hide-scrollbar w-full" ref={menuRef}>
       
-      {menus.map(menu => (
-        <div key={menu.id} className="relative">
-          <button 
-            onClick={() => handleMenuClick(menu.id)}
-            className={`px-3 h-[28px] text-xs transition-colors flex items-center font-medium
-              ${activeMenu === menu.id ? 'bg-[#2d2d33] text-white border-l border-r border-t border-[#444] rounded-t-sm' : 'text-[#ccc] hover:bg-white/10 hover:text-white border border-transparent'}
-            `}
-          >
-            {menu.label}
-          </button>
-          
-          <AnimatePresence>
-            {activeMenu === menu.id && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -5 }}
-                transition={{ duration: 0.1 }}
-                className="absolute top-[28px] left-0 w-56 bg-[#2d2d33] border border-[#444] rounded-b-md shadow-2xl z-50 py-1"
-              >
-                {menu.items.map((item, idx) => {
-                  if (item.divider) {
-                    return <div key={`div-${idx}`} className="h-px bg-[#444] my-1 mx-2" />;
-                  }
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => !item.disabled && handleItemClick(item.action!)}
-                      disabled={item.disabled}
-                      className={`w-full px-3 h-[28px] flex items-center justify-between text-xs
-                        ${item.disabled ? 'text-[#666] cursor-not-allowed' : 'text-[#eee] hover:bg-blue-600 hover:text-white cursor-pointer'}
-                      `}
-                    >
-                      <span>{item.label}</span>
-                      {item.shortcut && <span className="text-[10px] opacity-60 ml-4 font-mono">{item.shortcut}</span>}
-                    </button>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      ))}
+      <div className="flex items-center shrink-0">
+        {menus.map(menu => (
+          <div key={menu.id} className="relative">
+            <button 
+              onClick={() => handleMenuClick(menu.id)}
+              className={`px-2 sm:px-3 h-[28px] text-[11px] sm:text-xs transition-colors flex items-center font-medium
+                ${activeMenu === menu.id ? 'bg-[#2d2d33] text-white border-l border-r border-t border-[#444] rounded-t-sm' : 'text-[#ccc] hover:bg-white/10 hover:text-white border border-transparent'}
+              `}
+            >
+              {menu.label}
+            </button>
+            
+            <AnimatePresence>
+              {activeMenu === menu.id && (
+                <motion.div
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -5 }}
+                  transition={{ duration: 0.1 }}
+                  className="absolute top-[28px] left-0 w-56 bg-[#2d2d33] border border-[#444] rounded-b-md shadow-2xl z-50 py-1"
+                >
+                  {menu.items.map((item, idx) => {
+                    if (item.divider) {
+                      return <div key={`div-${idx}`} className="h-px bg-[#444] my-1 mx-2" />;
+                    }
+                    return (
+                      <button
+                        key={idx}
+                        onClick={() => !item.disabled && handleItemClick(item.action!)}
+                        disabled={item.disabled}
+                        className={`w-full px-3 h-[28px] flex items-center justify-between text-xs
+                          ${item.disabled ? 'text-[#666] cursor-not-allowed' : 'text-[#eee] hover:bg-blue-600 hover:text-white cursor-pointer'}
+                        `}
+                      >
+                        <span>{item.label}</span>
+                        {item.shortcut && <span className="text-[10px] opacity-60 ml-4 font-mono">{item.shortcut}</span>}
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        ))}
+      </div>
 
       {/* Ícones Rápidos na Barra Superior (Perspectiva, 3D, Imagens, Modo Zen) */}
-      <div className="ml-auto flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+      <div className="ml-auto flex items-center gap-1 sm:gap-1.5 shrink-0 pl-2">
         {/* Modo Zen (Ocultar toda Interface / Tecla Tab) */}
         {props.setZenMode && (
           <button
@@ -1329,10 +1331,10 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
   ];
 
   return (
-    <div className="w-[44px] bg-[#222227] border-r border-[#333] flex flex-col items-center py-1.5 h-full max-h-full overflow-y-auto hide-scrollbar z-20 shrink-0 gap-0.5 justify-center my-auto">
+    <div className="w-[38px] sm:w-[44px] bg-[#222227] border-r border-[#333] flex flex-col items-center py-1 sm:py-1.5 h-full max-h-full overflow-y-auto hide-scrollbar z-20 shrink-0 gap-0.5 justify-start sm:justify-center my-auto select-none">
       {toolGroups.map((group, groupIdx) => (
         <React.Fragment key={groupIdx}>
-          {groupIdx > 0 && <div className="w-6 h-px bg-[#444] my-1 shrink-0" />}
+          {groupIdx > 0 && <div className="w-5 sm:w-6 h-px bg-[#444] my-0.5 sm:my-1 shrink-0" />}
           {group.map((tool) => {
             const isActive = props.currentTool === tool.id;
             const Icon = tool.icon;
@@ -1346,7 +1348,7 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                       setShowBrushMenu(!showBrushMenu);
                     }
                   }}
-                  className={`w-8 h-8 sm:w-8.5 sm:h-8.5 rounded flex items-center justify-center transition-colors relative
+                  className={`w-7 h-7 sm:w-8.5 sm:h-8.5 rounded flex items-center justify-center transition-colors relative
                     ${isActive 
                       ? 'bg-[var(--accent-color)] text-white shadow-md shadow-[var(--accent-color)]/20' 
                       : 'text-[#888] hover:bg-white/5 hover:text-[#eee]'
@@ -1354,7 +1356,7 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                   `}
                 >
                   {isActive && <div className="absolute left-0 top-1 bottom-1 w-0.5 bg-white rounded-r" />}
-                  <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
+                  <Icon size={16} className="sm:w-[18px] sm:h-[18px]" strokeWidth={isActive ? 2.5 : 2} />
                 </button>
 
                 {/* Submenu Popover de Pincéis abaixo do Lápis */}
@@ -1453,7 +1455,7 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
   ] as const;
 
   return (
-    <div className="w-[260px] bg-[#252529] border-l border-[#333] flex flex-col h-full z-10 text-sm shrink-0">
+    <div className="w-[240px] sm:w-[260px] max-w-[85vw] bg-[#252529] border-l border-[#333] flex flex-col h-full z-10 text-sm shrink-0 shadow-2xl">
       {/* Abas */}
       <div className="flex items-center h-[36px] bg-[#1e1e23] border-b border-[#333]">
         <div className="flex-1 flex h-full">
@@ -1985,31 +1987,29 @@ const DesktopStatusBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
       )}
 
       {/* Linha Principal da Barra de Status (Ajustada, Centralizada Verticalmente sem Cortar Elementos) */}
-      <div className="flex items-center justify-between h-[30px] min-h-[30px] px-3.5 py-1 bg-[#141418] border-t border-white/5 text-[11px] text-gray-300 font-medium shrink-0 select-none">
-        <div className="flex items-center gap-4">
-          <span className="font-bold text-white flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-            {getToolName(props.currentTool)}
+      <div className="flex items-center justify-between h-[30px] min-h-[30px] px-2 sm:px-3.5 py-1 bg-[#141418] border-t border-white/5 text-[10px] sm:text-[11px] text-gray-300 font-medium shrink-0 select-none overflow-x-auto hide-scrollbar gap-2">
+        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+          <span className="font-bold text-white flex items-center gap-1 sm:gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+            <span className="truncate max-w-[80px] sm:max-w-none">{getToolName(props.currentTool)}</span>
           </span>
-          <span className="text-gray-400 font-mono text-[10px]">{props.width} × {props.height} px</span>
+          <span className="text-gray-400 font-mono text-[9px] sm:text-[10px] shrink-0">{props.width}×{props.height}px</span>
           
           <button
             onClick={() => setShowAnimationTimeline(!showAnimationTimeline)}
-            className="flex items-center gap-1.5 text-[10px] text-blue-400 font-bold hover:text-blue-300 transition-colors bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20"
+            className="flex items-center gap-1 sm:gap-1.5 text-[9px] sm:text-[10px] text-blue-400 font-bold hover:text-blue-300 transition-colors bg-blue-500/10 px-1.5 sm:px-2 py-0.5 rounded border border-blue-500/20 shrink-0"
           >
-            <Film size={11} /> {showAnimationTimeline ? 'Ocultar Timeline' : 'Mostrar Timeline Animação'}
+            <Film size={11} /> <span className="hidden sm:inline">{showAnimationTimeline ? 'Ocultar Timeline' : 'Timeline Animação'}</span><span className="sm:hidden">Quadros</span>
           </button>
         </div>
         
-        <div className="flex items-center gap-4 font-mono text-[10px] text-gray-400">
-          {props.cursorCanvasPos ? (
-            <span className="bg-[#1e1e24] px-2 py-0.5 rounded border border-white/5">
-              X: {Math.floor(props.cursorCanvasPos.x).toString().padStart(3, '0')} Y: {Math.floor(props.cursorCanvasPos.y).toString().padStart(3, '0')}
+        <div className="flex items-center gap-2 sm:gap-4 font-mono text-[9px] sm:text-[10px] text-gray-400 shrink-0">
+          {props.cursorCanvasPos && (
+            <span className="bg-[#1e1e24] px-1.5 sm:px-2 py-0.5 rounded border border-white/5 hidden xs:inline">
+              X:{Math.floor(props.cursorCanvasPos.x)} Y:{Math.floor(props.cursorCanvasPos.y)}
             </span>
-          ) : (
-            <span className="bg-[#1e1e24] px-2 py-0.5 rounded border border-white/5">Posição: Canvas</span>
           )}
-          <div className="flex items-center gap-1 cursor-pointer hover:text-white bg-[#1e1e24] px-2 py-0.5 rounded border border-white/5 transition-colors" onClick={props.handleResetView}>
+          <div className="flex items-center gap-1 cursor-pointer hover:text-white bg-[#1e1e24] px-1.5 sm:px-2 py-0.5 rounded border border-white/5 transition-colors" onClick={props.handleResetView}>
             <span>{Math.round(props.zoom * 100)}%</span>
           </div>
         </div>
