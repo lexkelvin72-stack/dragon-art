@@ -4,7 +4,8 @@ import {
   Settings, X, Download, BookOpen, Maximize, Image as ImageIcon, 
   Volume2, Monitor, Layout, Paintbrush, ChevronLeft, ChevronRight, 
   Eye, EyeOff, Trash2, MousePointer2, Grid3X3, Circle, Square, 
-  Lock, Unlock, FlipHorizontal, FlipVertical, ZoomIn, Keyboard, RotateCcw
+  Lock, Unlock, FlipHorizontal, FlipVertical, ZoomIn, Keyboard, RotateCcw,
+  MonitorUp, Laptop
 } from 'lucide-react';
 
 interface AjustesPanelProps {
@@ -49,6 +50,9 @@ interface AjustesPanelProps {
   setShortcuts?: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   shortcutConfigMode?: string | null;
   setShortcutConfigMode?: (key: string | null) => void;
+  desktopMode?: boolean;
+  setDesktopMode?: (v: boolean) => void;
+  initialTab?: 'tela' | 'ambiente' | 'sistema' | 'atalhos';
 }
 
 export const AjustesPanel: React.FC<AjustesPanelProps> = ({
@@ -90,9 +94,12 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
   shortcuts = {},
   setShortcuts,
   shortcutConfigMode,
-  setShortcutConfigMode
+  setShortcutConfigMode,
+  desktopMode = false,
+  setDesktopMode,
+  initialTab = 'tela'
 }) => {
-  const [activeTab, setActiveTab] = useState<'tela' | 'ambiente' | 'sistema' | 'atalhos'>('tela');
+  const [activeTab, setActiveTab] = useState<'tela' | 'ambiente' | 'sistema' | 'atalhos'>(initialTab);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isAmbienteTab = activeTab === 'ambiente';
@@ -257,35 +264,66 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                   <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
                     <Paintbrush size={12} className="text-purple-500" /> AMBIENTE E ILUMINAÇÃO
                   </span>
+
+                  {/* Botão de Importar Imagem da Galeria como Fundo */}
+                  <div className="flex flex-col gap-2">
+                    <input 
+                      type="file" 
+                      id="bg-file-picker" 
+                      className="hidden" 
+                      accept="image/*" 
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            if (event.target?.result) {
+                              sound.playClick();
+                              setAppBackground(event.target.result as string);
+                              setBgBlur(0);
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }} 
+                    />
+                    <button
+                      onClick={() => {
+                        sound.playClick();
+                        document.getElementById('bg-file-picker')?.click();
+                      }}
+                      className="w-full py-3 px-4 bg-gradient-to-r from-[var(--accent-color)] to-indigo-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-2xl border border-white/20 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-xl cursor-pointer"
+                    >
+                      <ImageIcon size={16} />
+                      <span>🖼️ Importar Imagem da Galeria como Fundo</span>
+                    </button>
+                  </div>
+
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
                     {[
+                      { id: '/bg_pixels/pixel_flores_campo.jpg', name: 'Campo de Flores 8-Bit' },
+                      { id: '/bg_pixels/pixel_bar_piano.jpg', name: 'Bar & Piano Jazz 8-Bit' },
+                      { id: '/bg_pixels/pixel_quarto_aconchegante.jpg', name: 'Quarto Aconchegante' },
+                      { id: '/bg_pixels/pixel_lago_estrelado.jpg', name: 'Lago Estrelado 8-Bit' },
+                      { id: '/bg_pixels/pixel_jardim_japones.jpg', name: 'Jardim Japonês 8-Bit' },
+                      { id: '/bg_pixels/pixel_praia_por_do_sol.jpg', name: 'Praia ao Pôr do Sol' },
+                      { id: '/bg_pixels/pixel_floresta_nevoa.jpg', name: 'Floresta com Névoa' },
+                      { id: '/bg_pixels/pixel_cafe_retro.jpg', name: 'Café Retrô 8-Bit' },
+                      { id: '/bg_pixels/pixel_cyberpunk_chuva.jpg', name: 'Cyberpunk na Chuva' },
+                      { id: '/bg_pixels/pixel_cabana_aconchegante.jpg', name: 'Cabana de Madeira' },
+                      { id: '/bg_pixels/pixel_parque_outono.jpg', name: 'Parque no Outono' },
+                      { id: '/bg_pixels/pixel_terraco_por_do_sol.jpg', name: 'Terraço ao Pôr do Sol' },
+                      { id: '/bg_pixels/pixel_estacao_espacial.jpg', name: 'Estação Espacial' },
+                      { id: 'linear-gradient(to bottom, #0d0d15, #050508)', name: 'Escuro Estúdio' },
                       { id: 'linear-gradient(to bottom, #4a148c, #000000)', name: 'Degradê Roxo' },
                       { id: 'linear-gradient(to bottom, #0d1b2a, #000000)', name: 'Azul Escuro' },
-                      { id: 'linear-gradient(to bottom, #1a1a1a, #0a0a0a)', name: 'Grafite' },
                       { id: 'linear-gradient(to bottom, #ff5e62, #ff9966)', name: 'Pôr do Sol' },
-                      { id: 'linear-gradient(to bottom, #11998e, #38ef7d)', name: 'Verde Neon' },
-                      { id: '/backgrounds/bg_anime_train.png', name: 'Trem Anime' },
-                      { id: '/backgrounds/bg_anime_rooftop.png', name: 'Neo Tokyo' },
-                      { id: '/backgrounds/bg_anime_school.png', name: 'Escola' },
-                      { id: '/backgrounds/bg_anime_ramen.png', name: 'Cyber Ramen' },
-                      { id: '/backgrounds/dragon.png', name: 'Dragão' },
-                      { id: '/backgrounds/ocean.png', name: 'Oceano' },
-                      { id: '/backgrounds/room.png', name: 'Quarto' },
-                      { id: '/backgrounds/wood.png', name: 'Estúdio' },
-                      { id: '/backgrounds/leaves.png', name: 'Selva' },
-                      { id: '/backgrounds/cyberpunk.png', name: 'Cyber' },
-                      { id: '/backgrounds/bg_woodhouse.png', name: 'Casa Relax' },
-                      { id: '/backgrounds/bg_floral.png', name: 'Jardim' },
-                      { id: '/backgrounds/bg_pixelvillage.png', name: 'Vila Pixel' },
-                      { id: '/backgrounds/bg_magicforest.png', name: 'Floresta' },
-                      { id: '/backgrounds/zen_garden.png', name: 'Zen' },
-                      { id: '/backgrounds/sakura.png', name: 'Sakura' },
-                      { id: '/backgrounds/mountain.png', name: 'Montanha' },
-                      { id: '/backgrounds/calm_nature.png', name: 'Natureza' },
-                      { id: '/backgrounds/sunset_clouds.png', name: 'Nuvens' },
+                      { id: 'linear-gradient(to bottom, #2c3e50, #000000)', name: 'Noite Estelar' },
+                      { id: 'linear-gradient(to bottom, #8e44ad, #3498db)', name: 'Aurora Boreal' },
                     ].map((bg, idx) => {
-                      const isBgPro = idx >= 5;
-                      const isLocked = isBgPro && !isPro;
+                      const isBgPro = false;
+                      const isLocked = false;
+                      const isImage = bg.id.startsWith('/') || bg.id.startsWith('http') || bg.id.startsWith('data:');
                       
                       return (
                         <button
@@ -305,7 +343,7 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                         >
                           <div 
                             className="absolute inset-0 bg-cover bg-center" 
-                            style={{ backgroundImage: bg.id.startsWith('/') ? `url('${bg.id}')` : bg.id }} 
+                            style={{ backgroundImage: isImage ? `url('${bg.id}')` : bg.id }} 
                           />
                           <div className="absolute inset-0 bg-black/40" />
                           <div className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white uppercase drop-shadow-md px-1 text-center">{bg.name}</div>
@@ -415,6 +453,37 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                         <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${showUiToggle ? 'translate-x-6' : 'translate-x-0'}`} />
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                {/* Desktop Mode Toggle */}
+                <div className="flex flex-col gap-3 pt-4 border-t border-white/5">
+                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                    <Laptop size={12} /> MODO PROFISSIONAL
+                  </div>
+                  <div className="flex flex-col p-4 bg-gradient-to-br from-blue-500/10 to-indigo-500/5 rounded-2xl border border-blue-500/20 gap-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
+                          <MonitorUp size={20} className="text-blue-400" />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-white uppercase">Modo Desktop</span>
+                          <span className="text-[9px] text-blue-300/70 font-bold uppercase tracking-widest">Interface profissional estilo Photoshop</span>
+                        </div>
+                      </div>
+                      {setDesktopMode && (
+                        <button
+                          onClick={() => { sound.playClick(); setDesktopMode(!desktopMode); setActivePanel(null); }}
+                          className={`w-12 h-6 rounded-full p-1 transition-all ${desktopMode ? 'bg-blue-500 shadow-lg shadow-blue-500/30' : 'bg-gray-700'}`}
+                        >
+                          <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${desktopMode ? 'translate-x-6' : 'translate-x-0'}`} />
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[9px] text-gray-400 leading-relaxed">
+                      Ativa barras de menu, painel de ferramentas vertical, propriedades rápidas e painéis laterais organizados em abas. Ideal para telas grandes.
+                    </p>
                   </div>
                 </div>
 

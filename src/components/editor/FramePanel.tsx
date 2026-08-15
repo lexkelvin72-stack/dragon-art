@@ -249,12 +249,12 @@ export const FramePanel: React.FC<FramePanelProps> = ({
       </div>
 
       {/* Timeline Track - Professional look */}
-      <div className="relative bg-black/40 border border-white/5 rounded-2xl p-2 overflow-hidden shadow-inner">
+      <div className="relative bg-black/40 border border-white/5 rounded-2xl p-3 overflow-visible shadow-inner min-h-[160px]">
         <Reorder.Group 
           axis="x" 
           values={frames} 
           onReorder={reorderFrames}
-          className="flex gap-3 overflow-x-auto pb-2 hide-scrollbar scroll-smooth relative z-10 items-end min-h-[140px]"
+          className="flex gap-4 overflow-x-auto pb-4 pt-2 hide-scrollbar scroll-smooth relative z-10 items-center min-h-[150px]"
         >
           {frames.map((frame, idx) => (
             <FrameItem 
@@ -274,10 +274,6 @@ export const FramePanel: React.FC<FramePanelProps> = ({
             />
           ))}
         </Reorder.Group>
-        
-        {/* Track UI Guides */}
-        <div className="absolute top-0 bottom-0 left-0 w-6 bg-gradient-to-r from-black/40 to-transparent pointer-events-none z-20" />
-        <div className="absolute top-0 bottom-0 right-0 w-6 bg-gradient-to-l from-black/40 to-transparent pointer-events-none z-20" />
       </div>
       
       {/* Footer Info */}
@@ -321,39 +317,63 @@ function FrameItem({
           scale: isDragging ? 1.05 : 1, 
           y: isDragging ? -5 : 0 
         }}
-        className={`w-28 flex flex-col items-center gap-1.5 transition-all ${isDragging ? 'z-50' : 'z-10'}`}
+        className={`w-32 flex flex-col items-center gap-1.5 transition-all relative ${isDragging ? 'z-50' : 'z-10'}`}
       >
-        {/* Frame Number */}
-        <div className={`w-full flex justify-between items-center px-1 transition-colors ${isActive ? 'text-[var(--accent-color)]' : 'text-white/30'}`}>
-          <span className="text-[9px] font-black uppercase tracking-widest">#{idx + 1}</span>
-          {isActive && <motion.div layoutId="active-frame-indicator" className="w-1.5 h-1.5 rounded-full bg-[var(--accent-color)] shadow-[0_0_8px_var(--accent-color)]" />}
+        {/* Frame Number Header Badge */}
+        <div className={`w-full flex justify-between items-center px-2 py-1 rounded-t-lg transition-colors ${isActive ? 'bg-[var(--accent-color)] text-white shadow-md' : 'bg-white/10 text-white/70'}`}>
+          <span className="text-[10px] font-black uppercase tracking-widest">QUADRO #{idx + 1}</span>
+          {isActive && <div className="w-2 h-2 rounded-full bg-white animate-pulse shadow-sm" />}
         </div>
 
-        {/* Thumbnail Box - Preview Only */}
-        <div className={`relative w-full aspect-square rounded-xl border-2 transition-all overflow-hidden ${
+        {/* Thumbnail Box */}
+        <div className={`relative w-full aspect-square rounded-b-lg border-2 transition-all overflow-hidden ${
           isDragging 
-            ? 'bg-[var(--accent-color)]/20 border-[var(--accent-color)] shadow-xl scale-105' 
+            ? 'bg-[var(--accent-color)]/20 border-[var(--accent-color)] shadow-2xl scale-105' 
             : isActive 
-              ? 'bg-white border-[var(--accent-color)] shadow-lg shadow-[var(--accent-color)]/20' 
-              : 'bg-white/5 border-white/10 hover:border-white/20'
+              ? 'bg-white border-[var(--accent-color)] shadow-xl shadow-[var(--accent-color)]/30' 
+              : 'bg-white/5 border-white/10 hover:border-white/30'
         }`}>
-          <div className="absolute inset-0 rounded-lg overflow-hidden">
+          <div className="absolute inset-0 rounded-none overflow-hidden">
             <MiniCanvas frame={frame} width={width} height={height} isActive={isActive} />
           </div>
+
+          {/* Movement Arrow Buttons inside the Card Thumbnail (Always Visible for Active Frame) */}
+          {isActive && hasSetFrames && (
+            <>
+              <button 
+                onPointerDown={(e) => e.stopPropagation()} 
+                onClick={(e) => { e.stopPropagation(); moveFrame(idx, 'left'); }}
+                disabled={idx === 0}
+                className="absolute left-1 top-1/2 -translate-y-1/2 z-40 w-7 h-9 bg-black/85 hover:bg-[var(--accent-color)] disabled:opacity-20 text-white rounded-lg flex items-center justify-center transition-all border border-white/20 shadow-xl active:scale-90"
+                title="Mover Quadro para Esquerda"
+              >
+                <ChevronLeft size={14} strokeWidth={3} />
+              </button>
+              <button 
+                onPointerDown={(e) => e.stopPropagation()} 
+                onClick={(e) => { e.stopPropagation(); moveFrame(idx, 'right'); }}
+                disabled={idx === framesLength - 1}
+                className="absolute right-1 top-1/2 -translate-y-1/2 z-40 w-7 h-9 bg-black/85 hover:bg-[var(--accent-color)] disabled:opacity-20 text-white rounded-lg flex items-center justify-center transition-all border border-white/20 shadow-xl active:scale-90"
+                title="Mover Quadro para Direita"
+              >
+                <ChevronRight size={14} strokeWidth={3} />
+              </button>
+            </>
+          )}
         </div>
 
-        {/* Quick Actions Bar (Refined & More organized below) */}
+        {/* Quick Actions Bar */}
         <AnimatePresence>
           {isActive && !isDragging && (
             <motion.div 
               initial={{ opacity: 0, y: -5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -5 }}
-              className="absolute top-[110%] left-1/2 -translate-x-1/2 bg-black/90 backdrop-blur-xl border border-white/10 rounded-2xl p-2 flex items-center gap-2 z-50 shadow-2xl"
-              style={{ minWidth: '100px', justifyContent: 'center' }}
+              className="absolute top-[105%] left-1/2 -translate-x-1/2 bg-black/95 backdrop-blur-2xl border border-white/20 rounded-2xl p-1.5 flex items-center gap-1.5 z-50 shadow-2xl"
+              style={{ minWidth: '120px', justifyContent: 'center' }}
             >
               {/* Pixel Label Animation */}
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 pointer-events-none">
+              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 pointer-events-none">
                 <AnimatePresence mode="wait">
                   {hoveredAction && (
                     <motion.span 
@@ -370,25 +390,27 @@ function FrameItem({
                 </AnimatePresence>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <button 
                   onPointerDown={(e) => e.stopPropagation()} 
-                  onMouseEnter={() => setHoveredAction('Antes')}
+                  onMouseEnter={() => setHoveredAction('+ Antes')}
                   onMouseLeave={() => setHoveredAction(null)}
                   onClick={(e) => { e.stopPropagation(); insertFrameAt(idx); }}
-                  className="w-9 h-9 bg-white/5 hover:bg-blue-500/40 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 border border-white/5"
+                  className="w-8 h-8 bg-white/10 hover:bg-blue-600 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 border border-white/10"
+                  title="Inserir quadro antes"
                 >
-                  <Plus size={14} strokeWidth={3} />
+                  <Plus size={13} strokeWidth={3} />
                 </button>
                 
                 <button 
                   onPointerDown={(e) => e.stopPropagation()} 
-                  onMouseEnter={() => setHoveredAction('Depois')}
+                  onMouseEnter={() => setHoveredAction('+ Depois')}
                   onMouseLeave={() => setHoveredAction(null)}
                   onClick={(e) => { e.stopPropagation(); insertFrameAt(idx + 1); }}
-                  className="w-9 h-9 bg-white/5 hover:bg-green-500/40 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 border border-white/5"
+                  className="w-8 h-8 bg-white/10 hover:bg-green-600 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 border border-white/10"
+                  title="Inserir quadro depois"
                 >
-                  <Plus size={14} strokeWidth={3} />
+                  <Plus size={13} strokeWidth={3} />
                 </button>
                 
                 <button 
@@ -396,12 +418,13 @@ function FrameItem({
                   onMouseEnter={() => setHoveredAction('Clonar')}
                   onMouseLeave={() => setHoveredAction(null)}
                   onClick={(e) => { e.stopPropagation(); cloneFrame(idx); }}
-                  className="w-9 h-9 bg-white/5 hover:bg-yellow-500/40 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 border border-white/5"
+                  className="w-8 h-8 bg-white/10 hover:bg-yellow-600 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 border border-white/10"
+                  title="Clonar quadro atual"
                 >
-                  <Copy size={14} strokeWidth={3} />
+                  <Copy size={13} strokeWidth={3} />
                 </button>
                 
-                <div className="w-px h-6 bg-white/10 mx-0.5" />
+                <div className="w-px h-5 bg-white/20 mx-0.5" />
 
                 <button 
                   onPointerDown={(e) => e.stopPropagation()} 
@@ -409,40 +432,15 @@ function FrameItem({
                   onMouseLeave={() => setHoveredAction(null)}
                   onClick={(e) => { e.stopPropagation(); deleteFrame(idx); }}
                   disabled={framesLength <= 1}
-                  className="w-9 h-9 bg-white/5 hover:bg-red-500/40 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 disabled:opacity-20 border border-white/5"
+                  className="w-8 h-8 bg-white/10 hover:bg-red-600 text-white rounded-xl flex items-center justify-center transition-all active:scale-90 disabled:opacity-20 border border-white/10"
+                  title="Excluir quadro"
                 >
-                  <Trash2 size={14} strokeWidth={3} />
+                  <Trash2 size={13} strokeWidth={3} />
                 </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Movement Buttons (Refined style) */}
-        {isActive && hasSetFrames && (
-          <>
-            <div className="absolute -left-7 top-1/2 -translate-y-1/2 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button 
-                onPointerDown={(e) => e.stopPropagation()} 
-                onClick={(e) => { e.stopPropagation(); moveFrame(idx, 'left'); }}
-                disabled={idx === 0}
-                className="w-6 h-10 bg-black/80 hover:bg-[var(--accent-color)] disabled:opacity-20 text-white rounded-l-xl flex items-center justify-center transition-colors border border-white/10 backdrop-blur-md"
-              >
-                <ChevronLeft size={12} strokeWidth={3} />
-              </button>
-            </div>
-            <div className="absolute -right-7 top-1/2 -translate-y-1/2 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button 
-                onPointerDown={(e) => e.stopPropagation()} 
-                onClick={(e) => { e.stopPropagation(); moveFrame(idx, 'right'); }}
-                disabled={idx === framesLength - 1}
-                className="w-6 h-10 bg-black/80 hover:bg-[var(--accent-color)] disabled:opacity-20 text-white rounded-r-xl flex items-center justify-center transition-colors border border-white/10 backdrop-blur-md"
-              >
-                <ChevronRight size={12} strokeWidth={3} />
-              </button>
-            </div>
-          </>
-        )}
       </motion.div>
     </Reorder.Item>
   );
@@ -465,7 +463,9 @@ export function MiniCanvas({ frame, width, height, isActive }: { frame: any, wid
       
       const renderRealTime = () => {
         if (mainCanvas) {
-          ctx.clearRect(0, 0, width, height);
+          // Preenche a folha inteira de papel com BRANCO SÓLIDO (#FFFFFF) (Folha 100% Quadrada Branca)
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, width, height);
           ctx.drawImage(mainCanvas, 0, 0, width, height);
         }
         animationFrameId = requestAnimationFrame(renderRealTime);
@@ -482,12 +482,12 @@ export function MiniCanvas({ frame, width, height, isActive }: { frame: any, wid
     const imgData = ctx.createImageData(width, height);
     const data = imgData.data;
 
-    // Fill transparent (0 alpha)
+    // Fill paper sheet with solid WHITE background (Folha de papel 100% quadrada)
     for (let i = 0; i < width * height * 4; i += 4) {
-      data[i] = 0;
-      data[i + 1] = 0;
-      data[i + 2] = 0;
-      data[i + 3] = 0;
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = 255;
     }
 
     frame.layers.forEach((layer: any) => {
@@ -496,7 +496,7 @@ export function MiniCanvas({ frame, width, height, isActive }: { frame: any, wid
       
       for (let i = 0; i < layer.data.length; i++) {
         const color = layer.data[i];
-        if (color && color !== '#FFFFFF' && color !== 'transparent') {
+        if (color && color !== 'transparent') {
           const r = parseInt(color.slice(1, 3), 16);
           const g = parseInt(color.slice(3, 5), 16);
           const b = parseInt(color.slice(5, 7), 16);
@@ -509,7 +509,7 @@ export function MiniCanvas({ frame, width, height, isActive }: { frame: any, wid
             data[i * 4 + 2] = b;
             data[i * 4 + 3] = 255;
           } else if (finalAlpha > 0) {
-            // Alpha blending formula over current pixel
+            // Alpha blending formula over current white pixel
             const outA = finalAlpha + (data[i * 4 + 3]/255) * (1 - finalAlpha);
             if (outA > 0) {
               data[i * 4] = Math.round((r * finalAlpha + data[i * 4] * (data[i * 4 + 3]/255) * (1 - finalAlpha)) / outA);
@@ -536,6 +536,6 @@ export function MiniCanvas({ frame, width, height, isActive }: { frame: any, wid
   }, [frame, width, height, isActive]);
 
   return (
-    <canvas ref={canvasRef} width={width} height={height} className="w-full h-full pixelated" />
+    <canvas ref={canvasRef} width={width} height={height} className="w-full h-full object-cover rounded-none bg-white pixelated" />
   );
 }

@@ -8,9 +8,9 @@ export const CONFIG = {
   STRIPE_PRO_LINK: "https://buy.stripe.com/test_5kQfZgagw4KYa06fVMaIM02",
   
   // INFORMAÇÕES DA PLATAFORMA
-  VERSION: "1.22.0",
-  APP_NAME: "WyrmPIXEL",
-  PLATFORM_NAME: "WyrmPIXEL Studio",
+  VERSION: "1.23.0",
+  APP_NAME: "DragonArt",
+  PLATFORM_NAME: "DragonArt Studio",
   
   // LINKS DE DOWNLOAD / REDES SOCIAIS
   DOWNLOAD_APK_URL: "https://drive.google.com/uc?export=download&id=1qXtmGOPGSjpTKeaNIrnNFGzHHVTiTnI8",

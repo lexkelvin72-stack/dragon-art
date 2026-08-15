@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Trash2, Plus, Download, Palette, Settings, HelpCircle, X, PlayCircle, BookOpen, Pencil, Layers as LayersIcon, Film, Play, Copy, Sun, Check, Star, Image as ImageIcon, FileImage, User, Home, LogOut, Shield, Award, Mail, Lock, Eye, EyeOff, ChevronRight, Share2, RefreshCw, ArrowRight, Send, ArrowLeft, Instagram, MessageSquare, ExternalLink, Sparkles, ZoomIn } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -163,10 +163,14 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     localStorage.setItem('pixel_grid_size', projectGridSize.toString());
   }, [projectGridSize]);
   const carouselImages = [
-    '/63b2de4429b84bb6e1cc632f2b8b9361.webp',
-    '/d8395ee034cea71454588d9427dfcbcd.gif',
-    '/e4278f35dfc32b3970459ea2e25e066e.gif',
-    '/eac26181f6a03a98c7828992be7e346a.gif'
+    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_1.jpg`, title: 'Gatinhos ao Sol' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_2.jpg`, title: 'Riacho Místico 2K' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_3.jpg`, title: 'Guerreiro na Planície' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_4.jpg`, title: 'Guardião das Ruínas' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}63b2de4429b84bb6e1cc632f2b8b9361.webp`, title: 'Cyber Dragon' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}d8395ee034cea71454588d9427dfcbcd.gif`, title: 'Cenário Animado' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}e4278f35dfc32b3970459ea2e25e066e.gif`, title: 'Mundo Retrô' },
+    { url: `${(import.meta as any).env?.BASE_URL || './'}eac26181f6a03a98c7828992be7e346a.gif`, title: 'Universo Pixel' }
   ];
   
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
@@ -332,31 +336,71 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [shortcutConfigMode]);
 
-  useEffect(() => {
-    // Load Projects
+  const loadProjects = useCallback(() => {
     try {
-      const projectsStr = localStorage.getItem('pixel_projects');
-      if (projectsStr) {
-        const projects = JSON.parse(projectsStr) as ProjectConfig[];
-        // Sort by updatedAt descending
-        projects.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        setSavedProjects(projects);
-      } else {
-        const testProject: ProjectConfig = {
-          id: generateId(),
-          name: 'Projeto de Teste',
-          width: 16,
-          height: 16,
-          updatedAt: Date.now()
-        };
-        setSavedProjects([testProject]);
-        localStorage.setItem('pixel_projects', JSON.stringify([testProject]));
+      let mainProjects: ProjectConfig[] = [];
+      const mainStr = localStorage.getItem('pixel_projects');
+      if (mainStr) {
+        try { mainProjects = JSON.parse(mainStr); } catch (e) {}
       }
+
+      // Legacy key migration (merge from pixel_projects_guest or user keys)
+      const keysToMigrate = ['pixel_projects_guest'];
+      if (session?.user?.id) {
+        keysToMigrate.push(`pixel_projects_${session.user.id}`);
+      }
+
+      let merged = [...mainProjects];
+      let needsResave = false;
+
+      keysToMigrate.forEach(k => {
+        const legacyStr = localStorage.getItem(k);
+        if (legacyStr) {
+          try {
+            const legacyProjs = JSON.parse(legacyStr) as ProjectConfig[];
+            if (Array.isArray(legacyProjs)) {
+              legacyProjs.forEach(lp => {
+                if (!merged.some(m => m.id === lp.id)) {
+                  merged.push(lp);
+                  needsResave = true;
+                }
+              });
+            }
+          } catch (e) {}
+        }
+      });
+
+      merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      if (needsResave) {
+        try {
+          localStorage.setItem('pixel_projects', JSON.stringify(merged));
+        } catch (e) {}
+      }
+
+      setSavedProjects(merged);
     } catch (e) {
       console.warn('Failed to load projects:', e);
-      setSavedProjects([]);
     }
+  }, [session]);
 
+  useEffect(() => {
+    loadProjects();
+    window.addEventListener('focus', loadProjects);
+    window.addEventListener('storage', loadProjects);
+    return () => {
+      window.removeEventListener('focus', loadProjects);
+      window.removeEventListener('storage', loadProjects);
+    };
+  }, [loadProjects]);
+
+  const getStorageKey = () => 'pixel_projects';
+
+  const loadProjectsForUser = (_userId?: string) => {
+    loadProjects();
+  };
+
+  useEffect(() => {
     // Payment Redirect Listener (Stripe Payment Auto-Unlock)
     try {
       const urlParams = new URLSearchParams(window.location.search);
@@ -453,25 +497,7 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     setShowSettings(false);
   };
 
-  const getStorageKey = () => {
-    return session?.user?.id ? `pixel_projects_${session.user.id}` : 'pixel_projects_guest';
-  };
 
-  const loadProjectsForUser = (userId?: string) => {
-    try {
-      const storageKey = userId ? `pixel_projects_${userId}` : 'pixel_projects_guest';
-      const projectsStr = localStorage.getItem(storageKey);
-      if (projectsStr) {
-        const projects = JSON.parse(projectsStr) as ProjectConfig[];
-        projects.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        setSavedProjects(projects);
-      } else {
-        setSavedProjects([]);
-      }
-    } catch (e) {
-      setSavedProjects([]);
-    }
-  };
 
   const cancelThemePreview = () => {
     // Revert to saved theme
@@ -1530,9 +1556,9 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                   {authLoading ? (
                     <span>PROCESSANDO...</span>
                   ) : authMode === 'login' ? (
-                    <><span>ENTRAR NA CONTA</span> <Sparkles size={16} /></>
+                    <span>ENTRAR NA CONTA</span>
                   ) : (
-                    <><span>CRIAR MINHA CONTA</span> <Sparkles size={16} /></>
+                    <span>CRIAR MINHA CONTA</span>
                   )}
                 </button>
                 
@@ -1661,7 +1687,6 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                 className="w-full py-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 hover:brightness-110 text-black font-black text-sm uppercase tracking-widest rounded-2xl shadow-xl shadow-orange-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
               >
                 <span>ENTRAR NO ESTÚDIO DE ARTES</span>
-                <Sparkles size={18} />
               </button>
             </motion.div>
           </motion.div>
@@ -1779,135 +1804,161 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
               exit={{ opacity: 0, x: 20 }}
               className="flex-1 flex flex-col"
             >
-              {/* Top Navigation Profissional */}
-              <div className="bg-[#121216]/90 backdrop-blur-2xl px-6 py-5 border-b border-white/10 shadow-2xl sticky top-0 z-40">
-                <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-5">
-                  <div className="flex items-center gap-4 group cursor-pointer" onClick={() => sound.playClick()}>
+              {/* Top Navigation Profissional & Clean */}
+              <div className="bg-[#121216]/95 backdrop-blur-2xl px-4 sm:px-6 py-3.5 border-b border-white/10 shadow-2xl sticky top-0 z-40">
+                <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 md:gap-5">
+                  
+                  {/* Brand / Logo */}
+                  <div className="flex items-center gap-3 group cursor-pointer" onClick={() => sound.playClick()}>
                     <motion.div
-                      animate={{ y: [0, -4, 0] }}
+                      animate={{ y: [0, -3, 0] }}
                       transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                      className="relative p-2 bg-[var(--accent-color)]/10 rounded-2xl border border-[var(--accent-color)]/30 shadow-[0_0_20px_rgba(99,102,241,0.2)]"
+                      className="relative p-1.5 bg-[var(--accent-color)]/10 rounded-2xl border border-[var(--accent-color)]/30 shadow-[0_0_20px_rgba(99,102,241,0.2)] shrink-0"
                     >
                       <img 
                         src="/logo.png" 
                         alt="WyrmPIXEL Logo" 
-                        className="w-12 h-12 md:w-14 md:h-14 object-contain image-pixelated drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
+                        className="w-9 h-9 sm:w-11 sm:h-11 object-contain image-pixelated drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
                       />
                     </motion.div>
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
-                        <h1 className="text-2xl md:text-3xl font-black tracking-wider text-white uppercase" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                          Wyrm<span className="text-[var(--accent-color)]">PIXEL</span>
+                        <h1 className="text-xl sm:text-2xl font-black tracking-wider text-white uppercase" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
+                          Dragon<span className="text-[var(--accent-color)]">ART</span>
                         </h1>
                         <span className="text-[9px] font-black text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/30 tracking-widest uppercase shadow-sm">
                           PRO STUDIO
                         </span>
                       </div>
-                      <p className="text-xs font-semibold text-white/50 tracking-wide">
+                      <p className="text-[10px] sm:text-xs font-semibold text-white/50 tracking-wide hidden sm:block">
                         Crie & Anime Pixel Art Profissional • v{CONFIG.VERSION}
                       </p>
                     </div>
                   </div>
 
-                  {/* Seletor de Abas Principal */}
-                  <div className="flex items-center gap-1.5 bg-black/60 p-1.5 rounded-2xl border border-white/10 shadow-lg">
-                    <button
-                      onClick={() => { sound.playClick(); setActiveTab('home'); }}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${activeTab === 'home' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30 scale-105' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
-                    >
-                      <Home size={16} />
-                      <span>Projetos</span>
-                    </button>
-                    <button
-                      onClick={() => { sound.playClick(); setActiveTab('profile'); }}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${activeTab === 'profile' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30 scale-105' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
-                    >
-                      <User size={16} />
-                      <span>Meu Perfil</span>
-                      {profileImage && (
-                        <img src={profileImage} alt="Avatar" className="w-4 h-4 rounded-full object-cover border border-white/40 ml-0.5" />
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Redes Sociais & Controles */}
-                  <div className="flex items-center gap-2.5 bg-black/40 p-1.5 rounded-2xl border border-white/10 shadow-inner">
-                    {/* Botão de Login / Perfil */}
-                    {session ? (
+                  {/* Seletor de Abas + Controles da Barra Direita */}
+                  <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-center sm:justify-end w-full md:w-auto">
+                    
+                    {/* Seletor de Abas Principal */}
+                    <div className="flex items-center gap-1 bg-black/60 p-1 rounded-2xl border border-white/10 shadow-lg shrink-0">
+                      <button
+                        onClick={() => { sound.playClick(); setActiveTab('home'); }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${activeTab === 'home' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30 scale-105' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
+                      >
+                        <Home size={14} />
+                        <span>Projetos</span>
+                      </button>
                       <button
                         onClick={() => { sound.playClick(); setActiveTab('profile'); }}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 transition-all active:scale-95 group shadow-md"
-                        title="Ver Perfil"
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${activeTab === 'profile' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30 scale-105' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
                       >
-                        <div className="w-6 h-6 rounded-full overflow-hidden border border-[var(--accent-color)] shrink-0">
-                          {profileImage ? (
-                            <img src={profileImage} alt="Avatar" className="w-full h-full object-cover" />
-                          ) : (
-                            <User size={14} className="text-white/60 m-auto" />
-                          )}
-                        </div>
-                        <span className="text-xs font-bold truncate max-w-[100px] hidden sm:inline">{profileName}</span>
-                        {isPro && <span className="text-[9px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-black px-1.5 py-0.5 rounded-md uppercase">PRO</span>}
+                        <User size={14} />
+                        <span>Perfil</span>
                       </button>
-                    ) : (
-                      <button
-                        onClick={() => { sound.playClick(); setAuthMode('login'); setOnboardingStep('auth'); }}
-                        className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--accent-color)] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-[var(--accent-color)]/20 transition-all active:scale-95"
+                    </div>
+
+                    {/* Barra de Ações Rápidas Clean */}
+                    <div className="flex items-center gap-1.5 bg-black/40 p-1.5 rounded-2xl border border-white/10 shadow-inner">
+                      
+                      {/* Botão de Perfil / User */}
+                      {session ? (
+                        <button
+                          onClick={() => { sound.playClick(); setActiveTab('profile'); }}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 transition-all active:scale-95 group"
+                          title="Ver Perfil de Artista"
+                        >
+                          <div className="w-5 h-5 rounded-full overflow-hidden border border-[var(--accent-color)] shrink-0">
+                            {profileImage ? (
+                              <img src={profileImage} alt="Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                              <User size={12} className="text-white/60 m-auto" />
+                            )}
+                          </div>
+                          <span className="text-xs font-bold truncate max-w-[80px] hidden lg:inline">{profileName}</span>
+                          {isPro && <span className="text-[8px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-black px-1.5 py-0.5 rounded-md uppercase">PRO</span>}
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => { sound.playClick(); setAuthMode('login'); setOnboardingStep('auth'); }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent-color)] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-[var(--accent-color)]/20 transition-all active:scale-95"
+                        >
+                          <User size={14} />
+                          <span>Entrar</span>
+                        </button>
+                      )}
+
+                      {/* Botão E-Book Guia Mestre (Dourado Clean) */}
+                      <button 
+                        onClick={() => { sound.playClick(); setShowEbookModal(true); }} 
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-yellow-500/25 to-amber-500/20 hover:from-amber-500/30 text-amber-300 border border-amber-400/40 transition-all active:scale-95 shadow-md group" 
+                        title="E-Book Guia Mestre do Pixel Art (66 Capítulos)"
                       >
-                        <User size={16} />
-                        <span>Entrar / Cadastrar</span>
+                        <BookOpen size={15} className="group-hover:scale-110 transition-transform text-amber-400 shrink-0" />
+                        <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">E-Book</span>
+                        <span className="text-[9px] font-black text-black bg-amber-400 px-1.5 py-0.2 rounded-md uppercase">66 Caps</span>
                       </button>
-                    )}
 
-                    <a 
-                      href={CONFIG.INSTAGRAM_URL} 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 transition-all active:scale-95 group shadow-md" 
-                      title="Siga no Instagram"
-                    >
-                      <Instagram size={18} className="group-hover:scale-110 transition-transform" />
-                      <span className="text-xs font-bold uppercase tracking-wider hidden lg:inline">Instagram</span>
-                    </a>
-                    
-                    <button 
-                      onClick={() => { sound.playClick(); setShowEbookModal(true); }} 
-                      className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400/20 via-yellow-500/20 to-amber-400/20 hover:from-amber-400/30 text-amber-300 border border-amber-400/40 transition-all active:scale-95 group shadow-lg shadow-amber-500/10" 
-                      title="Abrir o E-Book Oficial (Livro Sagrado do Pixel Art - 66 Capítulos)"
-                    >
-                      <BookOpen size={18} className="group-hover:scale-110 transition-transform text-amber-400" />
-                      <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">Livro E-Book (66 Capítulos)</span>
-                    </button>
+                      {/* Botão Aprender */}
+                      <button 
+                        onClick={() => { sound.playClick(); setShowTutorials(true); }} 
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 transition-all active:scale-95 group" 
+                        title="Guia & Tutoriais"
+                      >
+                        <BookOpen size={15} className="group-hover:scale-110 transition-transform text-[var(--accent-color)] shrink-0" />
+                        <span className="text-xs font-bold uppercase tracking-wider hidden md:inline">Aprender</span>
+                      </button>
 
-                    <button 
-                      onClick={() => { sound.playClick(); setShowTutorials(true); }} 
-                      className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 transition-all active:scale-95 group" 
-                      title="Guia & Tutoriais"
-                    >
-                      <Sparkles size={18} className="group-hover:scale-110 transition-transform text-[var(--accent-color)]" />
-                      <span className="text-xs font-bold uppercase tracking-wider hidden lg:inline">Aprender</span>
-                    </button>
-                    
-                    <button 
-                      onClick={() => { sound.playClick(); setShowSettings(true); }} 
-                      className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 transition-all active:scale-95" 
-                      title="Configurações"
-                    >
-                      <Settings size={18} />
-                    </button>
+                      {/* Botão Instagram Clean */}
+                      <a 
+                        href={CONFIG.INSTAGRAM_URL} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="p-2 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 transition-all active:scale-95 group flex items-center justify-center" 
+                        title="Siga no Instagram (@dragonart_pixel)"
+                      >
+                        <Instagram size={15} className="group-hover:scale-110 transition-transform" />
+                      </a>
+                      
+                      {/* Botão Configurações */}
+                      <button 
+                        onClick={() => { sound.playClick(); setShowSettings(true); }} 
+                        className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 transition-all active:scale-95 flex items-center justify-center" 
+                        title="Configurações do App"
+                      >
+                        <Settings size={15} />
+                      </button>
+                    </div>
+
                   </div>
                 </div>
               </div>
 
-              {/* Carousel */}
-              <div className="w-full bg-[var(--bg-element)] border-y border-[var(--border-subtle)] py-6 overflow-hidden relative flex flex-col gap-4 mt-2">
-                <div className="max-w-6xl mx-auto w-full px-6 flex items-center gap-2">
-                  <Star className="text-yellow-400 animate-pulse" size={16} />
-                  <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">Galeria WyrmPIXEL</h3>
+              {/* Carousel - Galeria de Artes DragonArt */}
+              <div className="w-full bg-[var(--bg-element)] border-y border-[var(--border-subtle)] py-5 overflow-hidden relative flex flex-col gap-3 mt-2">
+                <div className="max-w-6xl mx-auto w-full px-6 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Star className="text-amber-400 fill-amber-400" size={16} />
+                    <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">Artes Feitas DragonArt</h3>
+                    <span className="text-[9px] font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">HD</span>
+                  </div>
+                  <span className="text-[9px] text-white/40 font-bold hidden sm:inline">Arraste para explorar 👉</span>
                 </div>
-                <div className="flex animate-scroll gap-4 px-4 w-max">
-                  {[...carouselImages, ...carouselImages].map((src, i) => (
-                    <img key={i} src={src} alt="Art" onClick={() => setZoomedImage(src)} className="h-40 object-cover cursor-pointer border-4 border-black rounded-xl hover:scale-105 transition-transform" />
+                <div className="flex gap-4 px-4 overflow-x-auto scrollbar-none snap-x snap-mandatory touch-pan-x cursor-grab active:cursor-grabbing pb-2">
+                  {carouselImages.map((img, i) => (
+                    <motion.div
+                      key={i}
+                      whileHover={{ scale: 1.05, y: -3 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => { sound.playClick(); setZoomedImage(img.url); }}
+                      className="shrink-0 w-48 sm:w-56 aspect-[4/3] bg-black/60 rounded-2xl overflow-hidden border-2 border-white/10 hover:border-amber-400/70 shadow-lg relative group transition-all snap-start cursor-pointer"
+                    >
+                      <img src={img.url} alt={img.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80" />
+                      <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between">
+                        <span className="text-[10px] font-black text-white truncate drop-shadow-md">{img.title}</span>
+                        <div className="p-1 bg-amber-400 text-black rounded-lg shadow-md shrink-0"><ZoomIn size={10} /></div>
+                      </div>
+                    </motion.div>
                   ))}
                 </div>
               </div>
@@ -2031,12 +2082,14 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                         </div>
                         <div className="flex-1 min-w-0">
                           <h3 className="font-black text-white text-base tracking-wide">SEJA WYRMPIXEL PRO</h3>
-                          <p className="text-xs text-yellow-300/80 font-bold mt-0.5">ExportaÃ§Ã£o HD â€¢ Sem Marca D'Ã¡gua â€¢ Selos Exclusivos</p>
+                          <p className="text-xs text-yellow-300/80 font-bold mt-0.5">Exportação HD • Sem Marca D'água • Selos Exclusivos</p>
                         </div>
                         <ChevronRight size={24} className="text-yellow-400 shrink-0 group-hover:translate-x-1 transition-transform" />
                       </div>
                     </motion.div>
                   )}
+
+
 
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <h2 className="text-xl font-black flex items-center gap-3">
@@ -2217,36 +2270,6 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                         </div>
                       ))
                     )}
-                  </div>
-
-                  {/* Rodapé de Comunidade & Redes Sociais */}
-                  <div className="mt-10 p-6 bg-[#121216]/80 backdrop-blur-2xl rounded-3xl border border-white/10 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg.pink-500/10 text-pink-400 rounded-2xl border border-pink-500/20 shadow-inner">
-                        <Instagram size={28} />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-white text-base">Comunidade WyrmPIXEL</h4>
-                        <p className="text-xs text-white/50">Compartilhe suas artes no Instagram usando <strong className="text-pink-400">#WyrmPIXEL</strong>!</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <a 
-                        href={CONFIG.INSTAGRAM_URL} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="px-5 py-3 bg-gradient-to-r from-pink-500 to-purple-600 hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider rounded-2xl shadow-lg flex items-center gap-2 active:scale-95 transition-all"
-                      >
-                        <Instagram size={16} /> Siga no Instagram
-                      </a>
-                      <button 
-                        onClick={() => { sound.playClick(); setShowTutorials(true); }}
-                        className="px-4 py-3 bg-white/5 hover:bg-white/10 text-white/80 font-bold text-xs uppercase tracking-wider rounded-2xl border border-white/10 transition-all active:scale-95 flex items-center gap-2"
-                      >
-                        <BookOpen size={16} /> Guia
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -2799,7 +2822,7 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                 >
                   <Star size={40} className="text-black fill-black" />
                 </motion.div>
-                <h2 className="text-2xl font-black text-white">WyrmPIXEL PRO</h2>
+                <h2 className="text-2xl font-black text-white">DragonArt PRO</h2>
                 <p className="text-sm text-yellow-300/60 font-bold mt-1">Desbloqueie todo o poder criativo</p>
               </div>
 

@@ -73,6 +73,8 @@ import {
   FolderHeart,
   Trash,
   RotateCw,
+  Camera,
+  Bookmark,
 } from "lucide-react";
 import { CONFIG } from './config';
 import {
@@ -89,6 +91,7 @@ import { sound } from "./sound";
 import { TopBar } from "./components/editor/TopBar";
 import { BottomBar } from "./components/editor/BottomBar";
 import { EbookModal } from "./components/EbookModal";
+import { ImagePaletteExtractorModal } from "./components/ImagePaletteExtractorModal";
 import { FloatingControls } from "./components/editor/FloatingControls";
 import { LayerPanel } from "./components/editor/LayerPanel";
 import { FramePanel, MiniCanvas } from "./components/editor/FramePanel";
@@ -96,8 +99,7 @@ import { videoStorage, SavedVideo } from "./services/videoStorage";
 import { generateId } from "./utils";
 import { PaletteManager } from "./components/editor/PaletteManager";
 import { TimelapsePanel } from "./components/editor/TimelapsePanel";
-import OnboardingTutorial from "./components/OnboardingTutorial";
-
+import { DesktopModeLayout } from "./components/editor/DesktopModeLayout";
 
 // New Imports
 import {
@@ -115,6 +117,7 @@ import {
   getTextMetrics,
 } from "./components/TextOverlays";
 import { MiniLayerCanvas } from "./components/MiniLayerCanvas";
+import { SandColorCanvas } from "./components/editor/SandColorCanvas";
 
 type Tool =
   | "pencil"
@@ -129,7 +132,10 @@ type Tool =
   | "blur"
   | "smudge"
   | "airbrush"
-  | "batch";
+  | "batch"
+  | "gradient"
+  | "contour-fill"
+  | "trace";
 type LightingEffect = "none" | "lighten" | "darken";
 type PanelType =
   | "colors"
@@ -240,6 +246,15 @@ export default function Editor({
 
   // State
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const [desktopMode, setDesktopMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pixel_desktop_mode");
+    return saved === "true";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("pixel_desktop_mode", String(desktopMode));
+  }, [desktopMode]);
 
   const [layoutMode, setLayoutMode] = useState<'classic' | 'modern' | 'minimal'>(() => {
     const saved = localStorage.getItem("pixel_layout_mode");
@@ -464,6 +479,11 @@ export default function Editor({
   const [gridMode, setGridMode] = useState<'lines' | 'dots' | 'checkerboard'>('checkerboard');
   const [gridOnlyOnZoom, setGridOnlyOnZoom] = useState(false);
   const [showGridSettings, setShowGridSettings] = useState(false);
+  const [seamlessMode, setSeamlessMode] = useState(false);
+  const [seamlessOpacity, setSeamlessOpacity] = useState<number>(1.0);
+  const [seamlessBorders, setSeamlessBorders] = useState<boolean>(true);
+  const [seamlessType, setSeamlessType] = useState<'3x3' | '5x5' | 'horizontal' | 'vertical'>('3x3');
+  const [showPaletteExtractorModal, setShowPaletteExtractorModal] = useState(false);
 
   // Guide Lines state
   interface GuideLine {
@@ -880,6 +900,7 @@ export default function Editor({
     "transparent" | "white" | "black"
   >("transparent");
   const [transparentBackground, setTransparentBackground] = useState(false);
+  const [ajustesInitialTab, setAjustesInitialTab] = useState<'tela' | 'ambiente'>('tela');
   const [canvasBackgroundColor, setCanvasBackgroundColor] = useState("#ffffff");
   const [previousCanvasColor, setPreviousCanvasColor] = useState("#ffffff");
   const [symmetryX, setSymmetryX] = useState(false);
@@ -1372,6 +1393,13 @@ export default function Editor({
   const [rotationY, setRotationY] = useState(-30);
   const [autoRotate3D, setAutoRotate3D] = useState(false);
   const [autoRotateSpeed, setAutoRotateSpeed] = useState(1);
+  const [sizePressureEnabled, setSizePressureEnabled] = useState(true);
+  const [opacityPressureEnabled, setOpacityPressureEnabled] = useState(true);
+  const [penEraserActive, setPenEraserActive] = useState(false);
+  const [penHoverCoords, setPenHoverCoords] = useState<{ x: number; y: number; pressure: number } | null>(null);
+  const [penSensitivity, setPenSensitivity] = useState(1.0);
+  const [activePenPopover, setActivePenPopover] = useState<'size' | 'opacity' | null>(null);
+  const [showPenQuickBar, setShowPenQuickBar] = useState(true);
 
   React.useEffect(() => {
     let animationFrameId: number;
@@ -1642,12 +1670,22 @@ export default function Editor({
   const handleRedoRef = useRef<() => void>(() => {});
   const saveProjectRef = useRef<() => void>(() => {});
   const clearCurrentLayerRef = useRef<() => void>(() => {});
+  const copySelectionRef = useRef<() => void>(() => {});
+  const cutSelectionRef = useRef<() => void>(() => {});
+  const handlePasteRef = useRef<() => void>(() => {});
+  const commitSelectionRef = useRef<() => void>(() => {});
+  const selectionRef = useRef<any>(null);
 
   useEffect(() => {
     handleUndoRef.current = handleUndo;
     handleRedoRef.current = handleRedo;
     saveProjectRef.current = saveProject;
     clearCurrentLayerRef.current = clearCurrentLayer;
+    copySelectionRef.current = copySelection;
+    cutSelectionRef.current = cutSelection;
+    handlePasteRef.current = handlePaste;
+    commitSelectionRef.current = commitSelection;
+    selectionRef.current = selection;
   });
 
   useEffect(() => {
@@ -1717,6 +1755,25 @@ export default function Editor({
           e.preventDefault();
           saveProjectRef.current();
           setToolIndicator({ tool: "Salvo" as any, timestamp: Date.now() });
+          handled = true;
+        } else if (e.code === "KeyC" || key === "c") {
+          e.preventDefault();
+          copySelectionRef.current();
+          handled = true;
+        } else if (e.code === "KeyV" || key === "v") {
+          e.preventDefault();
+          handlePasteRef.current();
+          handled = true;
+        } else if (e.code === "KeyX" || key === "x") {
+          e.preventDefault();
+          cutSelectionRef.current();
+          handled = true;
+        } else if (e.code === "KeyD" || key === "d") {
+          e.preventDefault();
+          if (selectionRef.current) commitSelectionRef.current();
+          setSelection(null);
+          setSelectionMask(null);
+          setSelectionAction(null);
           handled = true;
         }
       }
@@ -1856,10 +1913,11 @@ export default function Editor({
     height: number;
     opacity: number;
     visible: boolean;
-    selected: boolean;
+    selected?: boolean;
     locked?: boolean;
     flipX?: boolean;
     flipY?: boolean;
+    aboveCanvas?: boolean;
   })[]>([]);
   const [refAction, setRefAction] = useState<
     "move" | "scale" | "stretchX" | "stretchY" | null
@@ -1891,6 +1949,7 @@ export default function Editor({
   );
   const initialPinchDist = useRef<number | null>(null);
   const initialPinchZoom = useRef<number | null>(null);
+  const isDraggingZoomRef = useRef(false);
 
   const handlePanStart = (e: React.PointerEvent) => {
     const now = Date.now();
@@ -1961,13 +2020,18 @@ export default function Editor({
         threeFingerHasMoved.current = false;
       }
     } else if (
+      e.ctrlKey ||
       e.button === 1 ||
       e.altKey ||
       isHand ||
       !(e.target instanceof HTMLCanvasElement)
     ) {
       e.preventDefault();
-      setIsDraggingPan(true);
+      if (e.ctrlKey) {
+        isDraggingZoomRef.current = true;
+      } else {
+        setIsDraggingPan(true);
+      }
       lastPanPoint.current = { x: e.clientX, y: e.clientY };
     }
   };
@@ -2031,6 +2095,12 @@ export default function Editor({
       pendingPanDelta.current.y += dy;
       scheduleGestureFlush();
       lastPanPoint.current = { x: cx, y: cy };
+    } else if (isDraggingZoomRef.current && activePointers.current.size < 2) {
+      const dx = (e.clientX - lastPanPoint.current.x) * 0.02;
+      const dy = (lastPanPoint.current.y - e.clientY) * 0.02; // Drag up or right to zoom in
+      const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+      setZoom((z) => Math.min(Math.max(z + delta, 0.1), 100)); // allow deep zoom
+      lastPanPoint.current = { x: e.clientX, y: e.clientY };
     } else if (isDraggingPan && activePointers.current.size < 2) {
       if (is3D) {
         // Orbit in 3D
@@ -2081,6 +2151,7 @@ export default function Editor({
       }
       maxFingersInGesture.current = 0;
       setIsDraggingPan(false);
+      isDraggingZoomRef.current = false;
     }
   };
 
@@ -2188,58 +2259,125 @@ export default function Editor({
         }
       };
 
-      // Use requestIdleCallback to avoid blocking the main thread during painting
-      if ('requestIdleCallback' in window) {
-        (window as any).requestIdleCallback(doSave, { timeout: 10000 });
-      } else {
-        doSave();
-      }
-    }, 5000); // 5 second debounce
+      doSave();
+    }, 2000); // 2 second auto-save
     return () => clearTimeout(timeout);
   }, [frames, config, width, height]);
 
-  const saveProject = useCallback(() => {
-    const projectsStr = localStorage.getItem("pixel_projects");
-    let projects: ProjectConfig[] = [];
-    if (projectsStr) {
-      try {
-        projects = JSON.parse(projectsStr);
-      } catch (e) {}
-    }
-    
-    const updatedProject = { ...config, frames, width, height, updatedAt: Date.now() };
-
-    // Efficient thumbnail generation using current canvas
-    if (canvasRef.current) {
-      const thumbSize = 256;
-      const thumbCanvas = document.createElement("canvas");
-      thumbCanvas.width = thumbSize;
-      thumbCanvas.height = thumbSize;
-      const thumbCtx = thumbCanvas.getContext("2d");
-      if (thumbCtx) {
-        thumbCtx.fillStyle = transparentBackground ? "transparent" : canvasBackgroundColor;
-        thumbCtx.fillRect(0, 0, thumbSize, thumbSize);
-        thumbCtx.imageSmoothingEnabled = false;
-        thumbCtx.drawImage(canvasRef.current, 0, 0, thumbSize, thumbSize);
-        updatedProject.thumbnail = thumbCanvas.toDataURL("image/png");
-      }
-    }
-
-    if (projects.findIndex((p) => p.id === config.id) >= 0) {
-      projects = projects.map((p) => (p.id === config.id ? updatedProject : p));
-    } else {
-      projects.push(updatedProject);
-    }
-    
+  // Robust pixel-level thumbnail generator
+  const generateProjectThumbnail = useCallback(() => {
     try {
-      localStorage.setItem("pixel_projects", JSON.stringify(projects));
-      sound.playAction();
-      setSaveToast({ message: "Projeto Salvo!", visible: true });
-      setTimeout(() => setSaveToast({ message: "", visible: false }), 2000);
+      const thumbCanvas = document.createElement("canvas");
+      thumbCanvas.width = width;
+      thumbCanvas.height = height;
+      const thumbCtx = thumbCanvas.getContext("2d");
+      if (!thumbCtx) return "";
+
+      thumbCtx.imageSmoothingEnabled = false;
+
+      // Draw background
+      if (!transparentBackground) {
+        thumbCtx.fillStyle = canvasBackgroundColor;
+        thumbCtx.fillRect(0, 0, width, height);
+      }
+
+      // Draw main active canvas if available
+      if (canvasRef.current) {
+        thumbCtx.drawImage(canvasRef.current, 0, 0);
+      } else {
+        // Fallback pixel composite across all visible layers
+        const currentLayers = frames[currentFrame]?.layers || [];
+        currentLayers.forEach(layer => {
+          if (!layer.visible) return;
+          const layerCanvas = document.createElement("canvas");
+          layerCanvas.width = width;
+          layerCanvas.height = height;
+          const lCtx = layerCanvas.getContext("2d");
+          if (!lCtx) return;
+          const imgData = lCtx.createImageData(width, height);
+          for (let i = 0; i < layer.data.length; i++) {
+            const hex = layer.data[i];
+            if (!hex) continue;
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            const a = hex.length === 9 ? parseInt(hex.slice(7, 9), 16) : 255;
+            imgData.data[i * 4] = r;
+            imgData.data[i * 4 + 1] = g;
+            imgData.data[i * 4 + 2] = b;
+            imgData.data[i * 4 + 3] = a;
+          }
+          lCtx.putImageData(imgData, 0, 0);
+          thumbCtx.globalAlpha = layer.opacity !== undefined ? layer.opacity : 1;
+          thumbCtx.drawImage(layerCanvas, 0, 0);
+        });
+      }
+
+      // Scale thumbnail to 256x256
+      const scaledCanvas = document.createElement("canvas");
+      scaledCanvas.width = 256;
+      scaledCanvas.height = 256;
+      const sCtx = scaledCanvas.getContext("2d");
+      if (!sCtx) return thumbCanvas.toDataURL("image/png");
+      sCtx.imageSmoothingEnabled = false;
+      sCtx.drawImage(thumbCanvas, 0, 0, 256, 256);
+      return scaledCanvas.toDataURL("image/png");
     } catch (e) {
-      console.error("Storage quota exceeded", e);
+      console.error("Error generating thumbnail:", e);
+      return "";
     }
-  }, [frames, config, width, height, transparentBackground, canvasBackgroundColor]);
+  }, [width, height, transparentBackground, canvasBackgroundColor, frames, currentFrame]);
+
+  const saveProject = useCallback(() => {
+    try {
+      const projectsStr = localStorage.getItem("pixel_projects");
+      let projects: ProjectConfig[] = [];
+      if (projectsStr) {
+        try {
+          projects = JSON.parse(projectsStr);
+        } catch (e) {}
+      }
+      
+      const thumb = generateProjectThumbnail();
+      const updatedProject: ProjectConfig = {
+        ...config,
+        frames,
+        width,
+        height,
+        thumbnail: thumb || config.thumbnail || "",
+        updatedAt: Date.now()
+      };
+
+      const existingIdx = projects.findIndex((p) => p.id === config.id);
+      if (existingIdx >= 0) {
+        projects[existingIdx] = updatedProject;
+      } else {
+        projects.unshift(updatedProject);
+      }
+      
+      try {
+        localStorage.setItem("pixel_projects", JSON.stringify(projects));
+      } catch (e) {
+        console.warn("Storage quota exceeded, storing slim list", e);
+        // Fallback for full storage quota
+        try {
+          const slimmed = projects.slice(0, 15).map(p => ({
+            ...p,
+            frames: p.id === config.id ? p.frames : p.frames.slice(0, 1)
+          }));
+          localStorage.setItem("pixel_projects", JSON.stringify(slimmed));
+        } catch (innerErr) {}
+      }
+
+      sound.playAction();
+      setSaveToast({ message: "Projeto Salvo no Menu!", visible: true });
+      setTimeout(() => setSaveToast({ message: "", visible: false }), 2000);
+      return true;
+    } catch (e) {
+      console.error("Save failed", e);
+      return false;
+    }
+  }, [frames, config, width, height, generateProjectThumbnail]);
 
   const [customPalettes, setCustomPalettes] = useState<ColorPalette[]>(() => {
     const saved = localStorage.getItem("pixel_custom_palettes");
@@ -2310,6 +2448,71 @@ export default function Editor({
     if (window.navigator.vibrate) window.navigator.vibrate(50);
   };
 
+  // Cache for loaded reference image elements to sample pixel colors efficiently
+  const refImageElements = useRef<Map<string, HTMLImageElement>>(new Map());
+
+  const getReferenceImageColor = (coords: { x: number; y: number }): string => {
+    if (!referenceImages || referenceImages.length === 0) return "";
+
+    // Sort reference images: top-most (aboveCanvas: true) first, then background (aboveCanvas: false)
+    const sortedRefs = [...referenceImages].sort((a, b) => {
+      const aAbove = a.aboveCanvas !== false ? 1 : 0;
+      const bAbove = b.aboveCanvas !== false ? 1 : 0;
+      return bAbove - aAbove;
+    });
+
+    for (const ref of sortedRefs) {
+      if (!ref.visible) continue;
+      // Check if coords land inside ref box
+      if (
+        coords.x >= ref.x &&
+        coords.x < ref.x + ref.width &&
+        coords.y >= ref.y &&
+        coords.y < ref.y + ref.height
+      ) {
+        let relX = (coords.x - ref.x) / ref.width;
+        let relY = (coords.y - ref.y) / ref.height;
+
+        if (ref.flipX) relX = 1 - relX;
+        if (ref.flipY) relY = 1 - relY;
+
+        let img = refImageElements.current.get(ref.url);
+        if (!img) {
+          img = new Image();
+          img.crossOrigin = "anonymous";
+          img.src = ref.url;
+          refImageElements.current.set(ref.url, img);
+        }
+
+        if (img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          const sampleCanvas = (window as any)._refSampleCanvas || document.createElement("canvas");
+          (window as any)._refSampleCanvas = sampleCanvas;
+          const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+          if (sampleCtx) {
+            if (sampleCanvas._cachedUrl !== ref.url || sampleCanvas.width !== img.naturalWidth || sampleCanvas.height !== img.naturalHeight) {
+              sampleCanvas.width = img.naturalWidth;
+              sampleCanvas.height = img.naturalHeight;
+              sampleCtx.clearRect(0, 0, img.naturalWidth, img.naturalHeight);
+              sampleCtx.drawImage(img, 0, 0);
+              sampleCanvas._cachedUrl = ref.url;
+            }
+
+            const imgX = Math.max(0, Math.min(img.naturalWidth - 1, Math.floor(relX * img.naturalWidth)));
+            const imgY = Math.max(0, Math.min(img.naturalHeight - 1, Math.floor(relY * img.naturalHeight)));
+
+            const p = sampleCtx.getImageData(imgX, imgY, 1, 1).data;
+            if (p[3] > 10) {
+              const toHex = (n: number) => n.toString(16).padStart(2, "0");
+              return `#${toHex(p[0])}${toHex(p[1])}${toHex(p[2])}`;
+            }
+          }
+        }
+      }
+    }
+    return "";
+  };
+
   // pickColor
   const pickColor = (
     coords: { x: number; y: number },
@@ -2318,16 +2521,23 @@ export default function Editor({
   ) => {
     const frame = frames[currentFrame];
     let pickedColor = "";
+    // 1. Check drawing layers from top to bottom
     for (let i = frame.layers.length - 1; i >= 0; i--) {
       const layer = frame.layers[i];
       if (layer.visible) {
         const color = layer.data[coords.y * width + coords.x];
-        if (color) {
+        if (color && color !== "transparent") {
           pickedColor = color;
           break;
         }
       }
     }
+
+    // 2. If drawing layers have no color at pixel, sample reference images (both top and background)
+    if (!pickedColor) {
+      pickedColor = getReferenceImageColor(coords);
+    }
+
     if (pickedColor) {
       selectColor(pickedColor, false);
       setPickerPreviewState({ color: pickedColor, x: clientX, y: clientY });
@@ -2743,15 +2953,19 @@ export default function Editor({
     // Mutate directly for performance
 
     const drawSinglePixel = (px: number, py: number, data: string[]) => {
-      const offset = Math.floor(size / 2);
-      const startX = size % 2 === 0 ? px - offset + 1 : px - offset;
-      const startY = size % 2 === 0 ? py - offset + 1 : py - offset;
+      const rawPressure = penHoverCoords?.pressure || 0.5;
+      const pressure = Math.max(0.05, Math.min(1, rawPressure * penSensitivity));
+      const effectiveSize = sizePressureEnabled && pressure > 0 ? Math.max(1, Math.round(size * (pressure * 1.5))) : size;
+      const effectiveOpacity = opacityPressureEnabled && pressure > 0 ? Math.max(0.05, brushOpacity * pressure) : brushOpacity;
+
+      const offset = Math.floor(effectiveSize / 2);
+      const startX = effectiveSize % 2 === 0 ? px - offset + 1 : px - offset;
+      const startY = effectiveSize % 2 === 0 ? py - offset + 1 : py - offset;
 
       // Helper to apply opacity to hex color
       const applyOpacity = (hex: string, op: number) => {
         if (!hex || hex === "transparent") return hex;
         if (op >= 1) return hex;
-        // If it already has alpha, we might need to combine, but for simplicity let's just append/replace
         const baseHex = hex.length > 7 ? hex.slice(0, 7) : hex;
         const alpha = Math.round(op * 255)
           .toString(16)
@@ -2759,12 +2973,12 @@ export default function Editor({
         return `${baseHex}${alpha}`;
       };
 
-      const finalColor = applyOpacity(color, brushOpacity);
+      const finalColor = applyOpacity(color, effectiveOpacity);
       const isAlphaLocked =
         frames[currentFrame]?.layers[currentLayer]?.alphaLock;
 
-      for (let y = startY; y < startY + size; y++) {
-        for (let x = startX; x < startX + size; x++) {
+      for (let y = startY; y < startY + effectiveSize; y++) {
+        for (let x = startX; x < startX + effectiveSize; x++) {
           if (x >= 0 && x < width && y >= 0 && y < height) {
             if (selectionMask && !selectionMask[y * width + x]) continue;
             if (isAlphaLocked && !data[y * width + x]) continue;
@@ -2773,10 +2987,10 @@ export default function Editor({
             const dy = y - py;
 
             if (brushType === "solid-circle") {
-              const r = size / 2;
+              const r = effectiveSize / 2;
               if (dx * dx + dy * dy > r * r) shouldDraw = false;
             } else if (brushType === "soft") {
-              const r = size / 2;
+              const r = effectiveSize / 2;
               const dist = Math.sqrt(dx * dx + dy * dy);
               if (dist > r) shouldDraw = false;
               else {
@@ -3261,6 +3475,103 @@ export default function Editor({
     return newLayerData;
   };
 
+  const bayer4x4 = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5]
+  ];
+
+  const drawDitherGradient = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    color: string,
+    size: number,
+    layerData: string[]
+  ) => {
+    const newLayerData = [...layerData];
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+
+    const ux = len > 0.1 ? dx / len : 1;
+    const uy = len > 0.1 ? dy / len : 0;
+    const gradientDist = Math.max(4, len);
+
+    for (let py = 0; py < height; py++) {
+      for (let px = 0; px < width; px++) {
+        const proj = (px - x0) * ux + (py - y0) * uy;
+        
+        let intensity = 0;
+        if (proj <= 0) {
+          intensity = 1.0;
+        } else if (proj < gradientDist) {
+          intensity = 1.0 - (proj / gradientDist);
+        } else {
+          intensity = 0.0;
+        }
+
+        if (intensity > 0) {
+          const bayerVal = bayer4x4[((py % 4) + 4) % 4][((px % 4) + 4) % 4] / 16;
+          if (intensity >= bayerVal) {
+            newLayerData[py * width + px] = color;
+          }
+        }
+      }
+    }
+    return newLayerData;
+  };
+
+  const drawContourFill = (
+    pts: { x: number; y: number }[],
+    color: string,
+    size: number,
+    layerData: string[]
+  ) => {
+    let newLayerData = [...layerData];
+    if (pts.length < 2) return newLayerData;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      newLayerData = drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, color, size, newLayerData);
+    }
+    newLayerData = drawLine(pts[pts.length - 1].x, pts[pts.length - 1].y, pts[0].x, pts[0].y, color, size, newLayerData);
+
+    let minY = height, maxY = 0;
+    pts.forEach(p => {
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    });
+
+    minY = Math.max(0, Math.floor(minY));
+    maxY = Math.min(height - 1, Math.ceil(maxY));
+
+    for (let scanY = minY; scanY <= maxY; scanY++) {
+      const nodeX: number[] = [];
+      let j = pts.length - 1;
+      for (let i = 0; i < pts.length; i++) {
+        if ((pts[i].y < scanY && pts[j].y >= scanY) || (pts[j].y < scanY && pts[i].y >= scanY)) {
+          const intersectX = pts[i].x + (scanY - pts[i].y) / (pts[j].y - pts[i].y) * (pts[j].x - pts[i].x);
+          nodeX.push(intersectX);
+        }
+        j = i;
+      }
+      nodeX.sort((a, b) => a - b);
+      for (let k = 0; k < nodeX.length; k += 2) {
+        if (k + 1 < nodeX.length) {
+          const xStart = Math.max(0, Math.ceil(nodeX[k]));
+          const xEnd = Math.min(width - 1, Math.floor(nodeX[k + 1]));
+          for (let fillX = xStart; fillX <= xEnd; fillX++) {
+            newLayerData[scanY * width + fillX] = color;
+          }
+        }
+      }
+    }
+
+    return newLayerData;
+  };
+
   const scaleSelection = (
     data: string[],
     oldW: number,
@@ -3567,9 +3878,22 @@ export default function Editor({
 
   const copySelection = () => {
     if (selection) {
-      setClipboard({ ...selection });
+      const copiedItem = {
+        ...selection,
+        data: [...selection.data],
+      };
+      setClipboard(copiedItem);
+      commitSelection();
+      
+      const newSelection = {
+        ...copiedItem,
+        x: Math.min(width - 2, copiedItem.x + 2),
+        y: Math.min(height - 2, copiedItem.y + 2),
+      };
+      setSelection(newSelection);
       sound.playClick();
-      Toast.show({ text: "Desenho copiado!" });
+      if (window.navigator.vibrate) window.navigator.vibrate(20);
+      Toast.show({ text: "Duplicado! Arraste a cópia para posicionar." });
     } else if (selectionMask) {
       const bounds = getMaskBounds(selectionMask);
       if (!bounds) return;
@@ -3583,7 +3907,7 @@ export default function Editor({
           }
         }
       }
-      setClipboard({
+      const copiedItem = {
         x: bounds.x,
         y: bounds.y,
         w: bounds.w,
@@ -3591,9 +3915,13 @@ export default function Editor({
         data,
         originalW: bounds.w,
         originalH: bounds.h,
-      });
+      };
+      setClipboard(copiedItem);
+      setSelection(copiedItem);
+      setSelectionMask(null);
       sound.playClick();
-      Toast.show({ text: "Desenho copiado!" });
+      if (window.navigator.vibrate) window.navigator.vibrate(20);
+      Toast.show({ text: "Copiado! Pode arrastar o trecho agora." });
     }
   };
 
@@ -4153,21 +4481,10 @@ export default function Editor({
         const params = getSoundParams();
         sound.playDraw(params.muffle, params.speed);
       }
-    } else if (currentTool === "shape") {
-      newLayerData = drawPixel(
-        coords.x,
-        coords.y,
-        colorToUse,
-        sizeToUse,
-        newLayerData
-      );
-      if (activeStrokeFrames.current) {
-        activeStrokeFrames.current[currentFrame].layers[currentLayer].data =
-          newLayerData;
-        drawToCanvas(activeStrokeFrames.current, currentFrame);
-      }
-      const params = getSoundParams();
-      sound.playDraw(params.muffle, params.speed);
+    } else if (currentTool === "gradient" || currentTool === "contour-fill") {
+      strokePixels.current = [{ x: coords.x, y: coords.y }];
+      startPos.current = coords;
+      lastPos.current = coords;
     }
   };
 
@@ -4448,6 +4765,33 @@ export default function Editor({
           activeStrokeFrames.current[currentFrame].layers[currentLayer].data = newLayerData;
           drawToCanvas(activeStrokeFrames.current, currentFrame);
         }
+      }
+    } else if (currentTool === "gradient") {
+      if (activeStrokeFrames.current && startPos.current && strokeStartData.current) {
+        lastPos.current = coords;
+        const newLayerData = drawDitherGradient(
+          startPos.current.x,
+          startPos.current.y,
+          coords.x,
+          coords.y,
+          colorToUse,
+          sizeToUse,
+          [...strokeStartData.current]
+        );
+        activeStrokeFrames.current[currentFrame].layers[currentLayer].data = newLayerData;
+        drawToCanvas(activeStrokeFrames.current, currentFrame);
+      }
+    } else if (currentTool === "contour-fill") {
+      if (activeStrokeFrames.current && strokeStartData.current) {
+        strokePixels.current.push({ x: coords.x, y: coords.y });
+        const newLayerData = drawContourFill(
+          strokePixels.current,
+          colorToUse,
+          sizeToUse,
+          [...strokeStartData.current]
+        );
+        activeStrokeFrames.current[currentFrame].layers[currentLayer].data = newLayerData;
+        drawToCanvas(activeStrokeFrames.current, currentFrame);
       }
     }
   };
@@ -5296,6 +5640,41 @@ export default function Editor({
     return canvas;
   };
 
+  const exportSeamlessTexture = (multiplier: number = 3) => {
+    sound.playClick();
+    if (!canvasRef.current) return;
+
+    const exportCanvas = document.createElement("canvas");
+    exportCanvas.width = width * multiplier;
+    exportCanvas.height = height * multiplier;
+    const ctx = exportCanvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.imageSmoothingEnabled = false;
+    (ctx as any).webkitImageSmoothingEnabled = false;
+    (ctx as any).mozImageSmoothingEnabled = false;
+    (ctx as any).msImageSmoothingEnabled = false;
+
+    if (!transparentBackground) {
+      ctx.fillStyle = canvasBackgroundColor;
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    }
+
+    for (let gx = 0; gx < multiplier; gx++) {
+      for (let gy = 0; gy < multiplier; gy++) {
+        ctx.drawImage(canvasRef.current, gx * width, gy * height, width, height);
+      }
+    }
+
+    const link = document.createElement("a");
+    link.download = `textura_continua_${multiplier}x${multiplier}_${exportCanvas.width}x${exportCanvas.height}.png`;
+    link.href = exportCanvas.toDataURL("image/png");
+    link.click();
+
+    if (window.navigator.vibrate) window.navigator.vibrate(20);
+    Toast.show({ text: `Textura ${multiplier}x${multiplier} exportada em alta qualidade!` });
+  };
+
   const shareArt = async (method: "native" | "clipboard" | "download") => {
     setShareStatus("generating");
     const useJpeg = !transparentBackground;
@@ -5670,6 +6049,7 @@ export default function Editor({
             opacity: 0.5,
             visible: true,
             selected: true,
+            aboveCanvas: true,
           };
 
           setReferenceImages(prev => [
@@ -5691,30 +6071,25 @@ export default function Editor({
     );
   }
 
-  return (
-    <div
-      ref={containerRef}
-      className="fixed inset-0 text-white overflow-hidden select-none touch-none flex flex-col font-sans"
-      style={{
-        background: appBackground.startsWith('/') ? '#000' : appBackground,
-        zIndex: 9999,
-      }}
-    >
+  const mainEditorContent = (
+    <>
       {/* Background image layer with blur/brightness */}
-      {appBackground.startsWith('/') && (
+      {(appBackground.startsWith('/') || appBackground.startsWith('data:') || appBackground.startsWith('blob:') || appBackground.startsWith('http')) && (
         <div
           className="absolute inset-0 pointer-events-none z-0"
           style={{
             backgroundImage: `url("${appBackground}")`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
-            filter: `blur(${bgBlur}px) brightness(${bgBrightness})`,
+            backgroundRepeat: 'no-repeat',
+            filter: bgBlur > 0 ? `blur(${bgBlur}px) brightness(${bgBrightness})` : `brightness(${bgBrightness})`,
+            transform: 'translateZ(0)'
           }}
         />
       )}
 
       {/* Top Bar Component */}
-      {!isPreviewMode ? (
+      {!isPreviewMode && !desktopMode ? (
         <TopBar
           shortcuts={shortcuts}
           activePanel={activePanel}
@@ -5779,7 +6154,7 @@ export default function Editor({
           setShowBatchActions={setShowBatchActions}
           toggleBatchActions={toggleBatchActions}
         />
-      ) : (
+      ) : isPreviewMode ? (
         <div className="fixed top-4 left-1/2 transform -translate-x-1/2 bg-black/80 backdrop-blur-md border border-white/10 rounded-full px-4 py-2 flex items-center gap-4 z-[10000] animate-in slide-in-from-top-4 duration-300">
           <div className="flex items-center gap-2">
             <span className="text-xs font-black text-white uppercase tracking-wider">Visualização PRO</span>
@@ -5804,10 +6179,10 @@ export default function Editor({
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Floating Controls Component */}
-      {!isPreviewMode && (
+      {!isPreviewMode && !desktopMode && (
       <FloatingControls
         uiVisible={uiVisible}
         symmetryX={symmetryX}
@@ -5834,11 +6209,13 @@ export default function Editor({
         setShowDeletedHistory={setShowDeletedHistory}
         onToggleTimelapse={() => togglePanel("timelapse")}
         isRecordingProcess={isProcessRecording}
+        seamlessMode={seamlessMode}
+        setSeamlessMode={setSeamlessMode}
       />
       )}
 
       {/* Bottom Bar Component */}
-      {!isPreviewMode && (
+      {!isPreviewMode && !desktopMode && (
       <BottomBar
         shortcuts={shortcuts}
         currentTool={currentTool}
@@ -5849,6 +6226,7 @@ export default function Editor({
         handleToolPointerDown={handleToolPointerDown}
         handleToolPointerUp={handleToolPointerUp}
         currentColor={currentColor}
+        savedUserColors={savedUserColors}
         currentShape={currentShape}
         selectType={selectType}
         clearCurrentLayer={clearCurrentLayer}
@@ -5878,6 +6256,14 @@ export default function Editor({
         onToggleTimelapse={() => togglePanel("timelapse")}
         isPro={isPro}
         setShowUpgradeModal={setShowUpgradeModal}
+        seamlessMode={seamlessMode}
+        setSeamlessMode={setSeamlessMode}
+        brushOpacity={brushOpacity}
+        setBrushOpacity={setBrushOpacity}
+        sizePressureEnabled={sizePressureEnabled}
+        setSizePressureEnabled={setSizePressureEnabled}
+        opacityPressureEnabled={opacityPressureEnabled}
+        setOpacityPressureEnabled={setOpacityPressureEnabled}
       />
       )}
 
@@ -5887,7 +6273,9 @@ export default function Editor({
       <div
         id="canvas-container"
         className={`absolute left-0 right-0 flex items-center justify-center pointer-events-auto overflow-hidden ${
-          uiVisible
+          desktopMode
+            ? "inset-0"
+            : uiVisible
             ? "top-16 bottom-20 landscape:top-0 landscape:bottom-0 landscape:left-12 landscape:right-14"
             : "top-0 bottom-0 landscape:left-0 landscape:right-0"
         }`}
@@ -5951,7 +6339,6 @@ export default function Editor({
             }} 
           />
 
-          {/* Base Background Layer - For solid colors */}
           {/* 1. Transparency Checkerboard (Under Everything) */}
           {transparentBackground && (
             <div 
@@ -5963,6 +6350,71 @@ export default function Editor({
             />
           )}
 
+          {/* Seamless Tilemap Mode Preview */}
+          {seamlessMode && (
+            <div 
+              className="absolute inset-0 pointer-events-none z-[45]"
+              style={{ opacity: seamlessOpacity }}
+            >
+              {(() => {
+                let offsets: { dx: number; dy: number }[] = [];
+                if (seamlessType === '5x5') {
+                  for (let x = -200; x <= 200; x += 100) {
+                    for (let y = -200; y <= 200; y += 100) {
+                      if (x === 0 && y === 0) continue;
+                      offsets.push({ dx: x, dy: y });
+                    }
+                  }
+                } else if (seamlessType === 'horizontal') {
+                  offsets = [{ dx: -200, dy: 0 }, { dx: -100, dy: 0 }, { dx: 100, dy: 0 }, { dx: 200, dy: 0 }];
+                } else if (seamlessType === 'vertical') {
+                  offsets = [{ dx: 0, dy: -200 }, { dx: 0, dy: -100 }, { dx: 0, dy: 100 }, { dx: 0, dy: 200 }];
+                } else {
+                  // 3x3 default
+                  for (let x of [-100, 0, 100]) {
+                    for (let y of [-100, 0, 100]) {
+                      if (x === 0 && y === 0) continue;
+                      offsets.push({ dx: x, dy: y });
+                    }
+                  }
+                }
+
+                return offsets.map(({ dx, dy }) => (
+                  <div
+                    key={`seamless-${dx}-${dy}`}
+                    className={`absolute inset-0 overflow-hidden ${
+                      seamlessBorders ? 'border border-amber-400/40' : ''
+                    }`}
+                    style={{
+                      transform: `translate(${dx}%, ${dy}%)`,
+                      backgroundColor: transparentBackground ? 'transparent' : canvasBackgroundColor,
+                    }}
+                  >
+                    <canvas
+                      ref={(el) => {
+                        if (el && canvasRef.current) {
+                          const ctx = el.getContext('2d');
+                          if (ctx) {
+                            el.width = width;
+                            el.height = height;
+                            ctx.imageSmoothingEnabled = false;
+                            (ctx as any).webkitImageSmoothingEnabled = false;
+                            (ctx as any).mozImageSmoothingEnabled = false;
+                            (ctx as any).msImageSmoothingEnabled = false;
+                            ctx.clearRect(0, 0, width, height);
+                            ctx.drawImage(canvasRef.current, 0, 0);
+                          }
+                        }
+                      }}
+                      className="w-full h-full object-contain image-pixelated"
+                      style={{ imageRendering: "pixelated" }}
+                    />
+                  </div>
+                ));
+              })()}
+            </div>
+          )}
+
           {/* 2. Base Background Layer - For solid colors (A FOLHA) */}
           {!transparentBackground && (
             <div 
@@ -5971,10 +6423,10 @@ export default function Editor({
             />
           )}
 
-          {/* 3. Reference Images - Image Content */}
-          {referenceImages.map(ref => ref.visible && (
+          {/* 3. Reference Images - Atrás da Folha (z-[7]) */}
+          {referenceImages.map(ref => ref.visible && ref.aboveCanvas === false && (
             <div
-              key={ref.id}
+              key={`behind-${ref.id}`}
               className="absolute pointer-events-none z-[7]"
               style={{
                 left: ref.x,
@@ -5986,7 +6438,7 @@ export default function Editor({
             >
               <img
                 src={ref.url}
-                alt="Reference"
+                alt="Reference Behind"
                 className="w-full h-full"
                 style={{ 
                   imageRendering: "pixelated",
@@ -6047,10 +6499,11 @@ export default function Editor({
             </svg>
           )}
 
-          {/* 4. Professional Grid Layer (SVG Vector Overlay, z-[42] for top rendering over canvas) */}
-          {showGrid && (zoom >= 4 || !gridOnlyOnZoom) && (
+          {/* 4. Professional Grid Layer (SVG Vector Overlay, z-[42] ON TOP OF THE SHEET) */}
+          {showGrid && (
             <svg
               className="absolute inset-0 pointer-events-none z-[42] w-full h-full"
+              style={{ opacity: gridOpacity }}
               viewBox={`0 0 ${width} ${height}`}
               preserveAspectRatio="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -6063,10 +6516,11 @@ export default function Editor({
                     height={Math.max(1, gridSize) * 2}
                     patternUnits="userSpaceOnUse"
                   >
-                    <rect width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill={`rgba(180, 180, 180, ${gridOpacity * 0.35})`} />
-                    <rect x={Math.max(1, gridSize)} width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill={`rgba(220, 220, 220, ${gridOpacity * 0.15})`} />
-                    <rect y={Math.max(1, gridSize)} width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill={`rgba(220, 220, 220, ${gridOpacity * 0.15})`} />
-                    <rect x={Math.max(1, gridSize)} y={Math.max(1, gridSize)} width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill={`rgba(180, 180, 180, ${gridOpacity * 0.35})`} />
+                    <rect width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill="rgba(140, 140, 140, 0.4)" />
+                    <rect x={Math.max(1, gridSize)} width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill="rgba(255, 255, 255, 0.2)" />
+                    <rect y={Math.max(1, gridSize)} width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill="rgba(255, 255, 255, 0.2)" />
+                    <rect x={Math.max(1, gridSize)} y={Math.max(1, gridSize)} width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill="rgba(140, 140, 140, 0.4)" />
+                    <rect width={Math.max(1, gridSize) * 2} height={Math.max(1, gridSize) * 2} fill="none" stroke="rgba(100, 100, 100, 0.5)" strokeWidth="0.5" vectorEffect="non-scaling-stroke" />
                   </pattern>
                 ) : gridMode === 'dots' ? (
                   <pattern
@@ -6075,7 +6529,7 @@ export default function Editor({
                     height={Math.max(1, gridSize)}
                     patternUnits="userSpaceOnUse"
                   >
-                    <circle cx="0" cy="0" r="0.1" fill="none" stroke={`rgba(200, 200, 200, ${gridOpacity * 0.8})`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                    <rect x={Math.max(1, gridSize)/2 - 0.5} y={Math.max(1, gridSize)/2 - 0.5} width="1" height="1" fill="rgba(60, 60, 60, 0.9)" />
                   </pattern>
                 ) : (
                   <pattern
@@ -6084,7 +6538,7 @@ export default function Editor({
                     height={Math.max(1, gridSize)}
                     patternUnits="userSpaceOnUse"
                   >
-                    <rect width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill="none" stroke={`rgba(150, 150, 150, ${gridOpacity * 0.8})`} strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                    <rect width={Math.max(1, gridSize)} height={Math.max(1, gridSize)} fill="none" stroke="rgba(80, 80, 80, 0.8)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
                   </pattern>
                 )}
               </defs>
@@ -6117,17 +6571,73 @@ export default function Editor({
               willChange: "auto",
             }}
             onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
+            onPointerMove={(e) => {
+              if (e.pointerType === 'pen' || (e as any).pressure > 0) {
+                const coords = getPixelCoords(e);
+                if (coords) setPenHoverCoords({ x: coords.x, y: coords.y, pressure: e.pressure || 0.5 });
+              } else {
+                setPenHoverCoords(null);
+              }
+              handlePointerMove(e);
+            }}
+            onPointerUp={(e) => {
+              setPenHoverCoords(null);
+              handlePointerUp();
+            }}
             onPointerLeave={(e) => {
+              setPenHoverCoords(null);
               if (!selectionActionRef.current && currentTool !== "select") {
                 handlePointerUp();
               }
             }}
-            onPointerCancel={handlePointerUp}
+            onPointerCancel={(e) => {
+              setPenHoverCoords(null);
+              handlePointerUp();
+            }}
             onDoubleClick={handleRedo}
             onContextMenu={(e) => e.preventDefault()}
           />
+
+          {/* Reference Images - POR CIMA DA FOLHA (z-[200]) para desenhar por baixo sem sumir */}
+          {referenceImages.map(ref => ref.visible && ref.aboveCanvas !== false && (
+            <div
+              key={`above-${ref.id}`}
+              className="absolute pointer-events-none z-[200]"
+              style={{
+                left: ref.x,
+                top: ref.y,
+                width: ref.width,
+                height: ref.height,
+                opacity: ref.opacity,
+              }}
+            >
+              <img
+                src={ref.url}
+                alt="Reference Above"
+                className="w-full h-full"
+                style={{ 
+                  imageRendering: "pixelated",
+                  transform: `scale(${ref.flipX ? -1 : 1}, ${ref.flipY ? -1 : 1})`
+                }}
+              />
+            </div>
+          ))}
+
+          {/* Indicador / Pontinho de Aproximação da Caneta sobre a folha */}
+          {penHoverCoords && (
+            <div 
+              className="absolute pointer-events-none z-[100] transition-transform duration-75 ease-out"
+              style={{
+                left: `${(penHoverCoords.x / width) * 100}%`,
+                top: `${(penHoverCoords.y / height) * 100}%`,
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              <div className="w-4 h-4 rounded-full border-2 border-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.9)] bg-cyan-400/20 animate-pulse flex items-center justify-center">
+                <div className="w-1 h-1 rounded-full bg-white shadow-md" />
+              </div>
+            </div>
+          )}
 
           {/* Auto-select Layer Badge Overlay */}
           <AnimatePresence>
@@ -6722,13 +7232,14 @@ export default function Editor({
               scale: 1,
             }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className={`absolute left-1/2 -translate-x-1/2 bottom-24 landscape:bottom-4 bg-[var(--bg-panel)]/95 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl z-50 pointer-events-auto flex flex-col ${
+            className={`absolute left-1/2 -translate-x-1/2 bottom-20 sm:bottom-24 landscape:bottom-3 landscape:left-1/2 landscape:-translate-x-1/2 bg-[var(--bg-panel)]/95 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl z-50 pointer-events-auto flex flex-col ${
               !uiVisible ? "opacity-20 pointer-events-none" : ""
             }`}
             style={{
               width: getPanelState(activePanel).w,
+              maxWidth: "96vw",
               height: panelMinimized ? "50px" : getPanelState(activePanel).h,
-              maxHeight: "85vh",
+              maxHeight: "82vh",
               touchAction: "none",
             }}
           >
@@ -6808,7 +7319,7 @@ export default function Editor({
                 <span className="text-[9px] font-black text-white/40 uppercase tracking-[0.2em]">
                   {activePanel === "pencil"
                     ? "Lápis"
-                    : activePanel === "colors"
+                    : activePanel === "colors" || activePanel === "color"
                     ? "Cores"
                     : activePanel === "layers"
                     ? "Camadas"
@@ -7270,155 +7781,192 @@ export default function Editor({
                 </div>
               )}
 
-              {/* COLORS PANEL */}
-              {activePanel === "colors" && (
-                <div className="flex flex-col gap-6">
+              {/* MAIN COLORS PANEL (Color Wheel Seletor + Paletas do Sistema) */}
+              {(activePanel === "colors" || activePanel === "color") && (
+                <div className="flex flex-col gap-4">
+                  {/* Seletor de Cores Profissional */}
                   <div className="flex flex-col items-center">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-red-500 via-green-500 to-blue-500 animate-spin-slow shadow-lg shadow-black/20" />
-                      <div className="text-[10px] font-black text-blue-500 uppercase tracking-[0.3em]">
-                        Cores & Paletas HD
-                      </div>
-                    </div>
                     <ProfessionalColorPicker
                       color={currentColor}
-                      history={colorHistory}
                       onChange={(c) => {
-                        setCurrentColor(c);
-                        sound.playColorSound();
-                        triggerFeedback("color", c);
+                        selectColor(c);
                       }}
+                      history={colorHistory}
                     />
+                  </div>
 
-                    {/* Favorites Action Area */}
-                    <div className="w-full flex items-center justify-between mt-4 px-2">
+                  {/* Gerenciador de Paletas do Sistema & Extrator de Foto */}
+                  <div className="border-t border-white/10 pt-3">
+                    <PaletteManager
+                      currentColor={currentColor}
+                      selectColor={selectColor}
+                      userPalettes={userPalettes}
+                      setUserPalettes={setUserPalettes}
+                      onOpenExtractor={() => setShowPaletteExtractorModal(true)}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* DEDICATED SAVED COLORS PANEL (Cores Salvas - Ferramenta Própria) */}
+              {activePanel === "saved-colors" && (
+                <div className="flex flex-col gap-4">
+                  {/* Header */}
+                  <div className="flex items-center justify-between p-3 bg-[#111118] rounded-2xl border border-white/10 shadow-lg">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-indigo-500 text-white rounded-xl font-black shadow-md">
+                        <Bookmark size={18} />
+                      </div>
                       <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">Favoritos</span>
-                        <p className="text-[8px] text-white/20 uppercase font-bold">Salve suas cores preferidas</p>
+                        <span className="text-xs font-black text-white uppercase tracking-wider">
+                          Cores Salvas
+                        </span>
+                        <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest">
+                          {savedUserColors.length} {savedUserColors.length === 1 ? 'cor salva' : 'cores salvas'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => saveColorToFavorites(currentColor)}
+                      className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all border flex items-center gap-1.5 active:scale-95 shadow-md ${
+                        savedUserColors.some(c => c.toLowerCase() === currentColor.toLowerCase())
+                          ? 'bg-indigo-500 text-white border-indigo-400'
+                          : 'bg-white/5 hover:bg-white/10 text-white border-white/10'
+                      }`}
+                      title="Salvar cor ativa no seletor"
+                    >
+                      <Plus size={14} />
+                      <span>+ Salvar Cor</span>
+                    </button>
+                  </div>
+
+                  {/* Vertical List of Saved Colors (Uma em baixo da outra) */}
+                  {savedUserColors.length > 0 ? (
+                    <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+                      {savedUserColors.map((colorHex, idx) => {
+                        const isSelected = currentColor.toLowerCase() === colorHex.toLowerCase();
+                        return (
+                          <div
+                            key={`saved-color-${idx}-${colorHex}`}
+                            onClick={() => {
+                              selectColor(colorHex);
+                              sound.playColorSound();
+                              triggerFeedback("color", colorHex);
+                            }}
+                            className={`flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer group ${
+                              isSelected
+                                ? 'bg-indigo-500/15 border-indigo-400 shadow-lg shadow-indigo-400/10'
+                                : 'bg-[#111118] border-white/10 hover:border-white/20 hover:bg-white/5'
+                            }`}
+                          >
+                            {/* Color Swatch & HEX */}
+                            <div className="flex items-center gap-3">
+                              <div
+                                className={`w-10 h-10 rounded-xl border-2 shadow-md transition-transform group-hover:scale-105 shrink-0 ${
+                                  isSelected ? 'border-indigo-400 scale-105 shadow-indigo-400/30' : 'border-white/20'
+                                }`}
+                                style={{ backgroundColor: colorHex }}
+                              />
+                              <div className="flex flex-col">
+                                <span className="text-xs font-mono font-black text-white tracking-wider">
+                                  {colorHex.toUpperCase()}
+                                </span>
+                                {isSelected ? (
+                                  <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-1">
+                                    <Check size={10} strokeWidth={3} /> Cor Ativa
+                                  </span>
+                                ) : (
+                                  <span className="text-[8px] font-bold text-white/40 uppercase tracking-wider">
+                                    Clique para usar
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Delete Button */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeColorFromFavorites(colorHex);
+                              }}
+                              className="p-2 rounded-xl text-white/40 hover:text-red-400 hover:bg-red-500/20 transition-all border border-transparent hover:border-red-500/30"
+                              title="Remover das cores salvas"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* Empty State */
+                    <div className="flex flex-col items-center justify-center p-8 bg-black/30 rounded-3xl border border-dashed border-white/10 text-center space-y-3">
+                      <div className="p-4 bg-indigo-500/10 text-indigo-400 rounded-2xl border border-indigo-500/20">
+                        <Bookmark size={32} />
+                      </div>
+                      <div className="flex flex-col items-center">
+                        <span className="text-sm font-black text-white uppercase tracking-wider">
+                          Nenhuma Cor Salva
+                        </span>
+                        <p className="text-xs text-white/50 font-medium max-w-xs mt-1">
+                          Escolha qualquer cor na lateral direita ou seletor e clique em <strong>Salvar Cor</strong> para ela vir para cá!
+                        </p>
                       </div>
                       <button
                         onClick={() => saveColorToFavorites(currentColor)}
-                        className={`group flex items-center gap-2 px-4 py-2 rounded-xl transition-all duration-300 ${
-                          savedUserColors.some(
-                            (c) => c.toLowerCase() === currentColor.toLowerCase()
-                          )
-                            ? "bg-yellow-500 text-black shadow-lg shadow-yellow-500/20"
-                            : "bg-white/5 text-white/40 hover:bg-white/10 hover:text-white border border-white/5"
-                        }`}
+                        className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg active:scale-95 transition-all flex items-center gap-2 mt-2"
                       >
-                        <Star
-                          size={14}
-                          className={
-                            savedUserColors.some(
-                              (c) => c.toLowerCase() === currentColor.toLowerCase()
-                            )
-                              ? "fill-black"
-                              : "group-hover:fill-white/20"
-                          }
-                        />
-                        <span className="text-[10px] font-black uppercase">
-                          {savedUserColors.some(
-                            (c) => c.toLowerCase() === currentColor.toLowerCase()
-                          )
-                            ? "Salva"
-                            : "Salvar"}
-                        </span>
+                        <Plus size={16} />
+                        <span>Salvar Cor Atual ({currentColor.toUpperCase()})</span>
                       </button>
                     </div>
+                  )}
 
-                    {/* GRID DE CORES FAVORITAS */}
-                    {savedUserColors.length > 0 && (
-                      <div className="w-full flex gap-1.5 overflow-x-auto hide-scrollbar py-2.5 px-2 mt-2 bg-white/5 rounded-2xl border border-white/5">
-                        {savedUserColors.map((c, i) => (
-                          <button
-                            key={`fav-${i}-${c}`}
-                            onClick={() => selectColor(c)}
-                            className={`w-8 h-8 rounded-lg border-2 shrink-0 transition-all hover:scale-110 ${
-                              currentColor.toLowerCase() === c.toLowerCase()
-                                ? "border-white shadow-lg shadow-white/10"
-                                : "border-white/10 hover:border-white/30"
-                            }`}
-                            style={{ backgroundColor: c }}
-                            title={c.toUpperCase()}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Action Buttons */}
-                    <div className="w-full flex gap-2 mt-6">
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(currentColor);
-                          sound.playClick();
-                        }}
-                        className="flex-1 flex items-center justify-center gap-2 py-3 bg-white/5 hover:bg-white/10 rounded-xl text-[10px] font-black text-white/60 uppercase transition-all border border-white/5"
-                      >
-                        <Copy size={14} /> Copiar HEX
-                      </button>
-                      <button
-                        onClick={() => {
-                          sound.playClick();
-                          if (
-                            currentTool === "eraser" ||
-                            currentTool === "erase-fill" ||
-                            currentTool === "hand" ||
-                            currentTool === "picker"
-                          ) {
-                            selectTool("pencil");
-                          }
-                          addToColorHistory(currentColor);
-                          setActivePanel(null);
-                        }}
-                        className="flex-[1.5] py-3 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-[0.2em] hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/40 border border-blue-400/20"
-                      >
-                        Confirmar Cor
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Recent Colors */}
-                  {colorHistory.length > 0 && (
-                    <div className="flex flex-col gap-2 pt-2 border-t border-white/5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">
-                          ⏱ Recentes
-                        </span>
-                        <button
-                          onClick={() => {
-                            sound.playClick();
-                            setColorHistory([]);
-                          }}
-                          className="text-[9px] font-bold text-white/20 uppercase tracking-widest hover:text-red-400 transition-colors"
-                        >
-                          Limpar
-                        </button>
-                      </div>
-                      <div className="flex gap-1.5 overflow-x-auto hide-scrollbar pb-1">
-                        {colorHistory.map((c, i) => (
-                          <button
-                            key={`recent-${i}-${c}`}
-                            onClick={() => selectColor(c)}
-                            className={`w-8 h-8 rounded-lg border-2 shrink-0 transition-all hover:scale-110 ${
-                              currentColor.toLowerCase() === c.toLowerCase()
-                                ? "border-white shadow-lg shadow-white/10"
-                                : "border-white/10 hover:border-white/30"
-                            }`}
-                            style={{ backgroundColor: c }}
-                            title={c.toUpperCase()}
-                          />
+                  {/* Minhas Paletas Extraídas por Foto */}
+                  {userPalettes.length > 0 && (
+                    <div className="flex flex-col gap-2 pt-3 border-t border-white/10 mt-1">
+                      <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest px-1">
+                        🖼️ Paletas Extraídas Salvas ({userPalettes.length})
+                      </span>
+                      <div className="flex flex-col gap-2 max-h-[220px] overflow-y-auto custom-scrollbar">
+                        {userPalettes.map((pal, pIdx) => (
+                          <div key={`ext-pal-${pIdx}`} className="p-3 bg-[#111118] border border-indigo-500/30 rounded-2xl flex flex-col gap-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black text-indigo-300 uppercase tracking-wider">{pal.name}</span>
+                              <button
+                                onClick={() => {
+                                  sound.playClick();
+                                  setUserPalettes(prev => prev.filter((_, i) => i !== pIdx));
+                                }}
+                                className="p-1 text-white/40 hover:text-red-400 transition-colors"
+                                title="Excluir paleta"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-8 gap-1.5 pt-1">
+                              {pal.colors.map((c, i) => (
+                                <div
+                                  key={i}
+                                  role="button"
+                                  onClick={() => {
+                                    selectColor(c);
+                                    sound.playColorSound();
+                                  }}
+                                  className={`w-full aspect-square rounded-lg border transition-all cursor-pointer hover:scale-110 ${
+                                    currentColor.toLowerCase() === c.toLowerCase() ? 'border-indigo-400 scale-110 shadow-lg' : 'border-white/10'
+                                  }`}
+                                  style={{ backgroundColor: c || "transparent" }}
+                                  title={c ? c.toUpperCase() : ""}
+                                />
+                              ))}
+                            </div>
+                          </div>
                         ))}
                       </div>
                     </div>
                   )}
-
-                  {/* Professional Palettes System */}
-                  <PaletteManager 
-                    currentColor={currentColor}
-                    selectColor={selectColor}
-                    userPalettes={userPalettes}
-                    setUserPalettes={setUserPalettes}
-                  />
                 </div>
               )}
               {/* FILL PANEL */}
@@ -7476,36 +8024,44 @@ export default function Editor({
                   </button>
                 </div>
               )}
-              {/* PENCIL PANEL */}
+              {/* PENCIL PANEL - SELETOR DE PINCÉIS PROFISSIONAL */}
               {activePanel === "pencil" &&
                 (() => {
-                  const ALL_BRUSHES = [
-                    { id: "solid-square", label: "Pixel" },
-                    { id: "solid-circle", label: "G-Pen" },
-                    { id: "soft", label: "Nanquim" },
-                    { id: "marker", label: "Marcador" },
-                    { id: "spray", label: "Spray" },
-                    { id: "noise", label: "Ruído" },
-                    { id: "gradient", label: "Degradê" },
-                    { id: "splatter", label: "Mancha" },
-                    { id: "clouds", label: "Nuvens" },
-                    { id: "marble", label: "Mármore" },
-                    { id: "wood", label: "Madeira" },
-                    { id: "horizontal", label: "Horiz" },
-                    { id: "vertical", label: "Vert" },
-                    { id: "cross", label: "Cruz" },
-                    { id: "diagonal", label: "Diagonal" },
-                    { id: "stars", label: "Estrelas" },
-                    { id: "diamond", label: "Diamante" },
-                    { id: "star", label: "Estrela" },
-                    { id: "heart", label: "Coração" },
-                    { id: "hexagon", label: "Hexágono" },
-                    { id: "triangle", label: "Triângulo" },
-                    { id: "ring", label: "Anel" },
-                    { id: "leaves", label: "Folhas" },
-                    { id: "grid", label: "Grade" },
-                    { id: "dither", label: "Dither" },
+                  const ALL_BRUSHES: { id: BrushType; label: string; cat: string; desc: string }[] = [
+                    { id: "solid-square", label: "Pixel Quad", cat: "Básicos", desc: "Traço clássico pixel a pixel" },
+                    { id: "solid-circle", label: "G-Pen Redondo", cat: "Básicos", desc: "Ponta arredondada suave" },
+                    { id: "soft", label: "Nanquim Fumê", cat: "Básicos", desc: "Bordas desbotadas macias" },
+                    { id: "marker", label: "Marcador", cat: "Básicos", desc: "Marcador de texto reto" },
+                    { id: "spray", label: "Spray Aerógrafo", cat: "Texturas", desc: "Poeira de pixels espalhados" },
+                    { id: "noise", label: "Ruído Pixel", cat: "Texturas", desc: "Granulação aleatória" },
+                    { id: "dither", label: "Dither Sombra", cat: "Texturas", desc: "Xadrez para sombreamento" },
+                    { id: "gradient", label: "Degradê Dual", cat: "Texturas", desc: "Fundido gradiente" },
+                    { id: "splatter", label: "Manchas", cat: "Texturas", desc: "Respingos artísticos" },
+                    { id: "horizontal", label: "Linha Horiz.", cat: "Hachuras", desc: "Linhas horizontais" },
+                    { id: "vertical", label: "Linha Vert.", cat: "Hachuras", desc: "Linhas verticais" },
+                    { id: "diagonal", label: "Diagonal", cat: "Hachuras", desc: "Linhas inclinadas 45°" },
+                    { id: "cross", label: "Cruz / Hachura", cat: "Hachuras", desc: "Cruzado para sombras" },
+                    { id: "grid", label: "Grade Redes", cat: "Hachuras", desc: "Padrão de rede" },
+                    { id: "stars", label: "Constelação", cat: "Especiais", desc: "Grupo de micro estrelas" },
+                    { id: "star", label: "Estrela Brilho", cat: "Especiais", desc: "Estrelas individuais" },
+                    { id: "heart", label: "Coração", cat: "Especiais", desc: "Pintura de corações" },
+                    { id: "diamond", label: "Diamante", cat: "Especiais", desc: "Forma de diamante" },
+                    { id: "hexagon", label: "Hexágono", cat: "Formas", desc: "Polígono de 6 lados" },
+                    { id: "triangle", label: "Triângulo", cat: "Formas", desc: "Forma triangular" },
+                    { id: "ring", label: "Anel / Círculo", cat: "Formas", desc: "Círculo vazado" },
+                    { id: "leaves", label: "Folha / Natureza", cat: "Especiais", desc: "Textura vegetal" },
+                    { id: "clouds", label: "Nuvem Suave", cat: "Texturas", desc: "Camada de nuvem" },
+                    { id: "marble", label: "Mármore", cat: "Texturas", desc: "Veios de pedra" },
+                    { id: "wood", label: "Madeira", cat: "Texturas", desc: "Textura amadeirada" }
                   ];
+
+                  const categories = ["Todos", "Favoritos", "Básicos", "Texturas", "Hachuras", "Especiais"];
+
+                  const filteredBrushes = ALL_BRUSHES.filter(b => {
+                    if (activeBrushCategory === "Favoritos") return favoriteBrushes.includes(b.id);
+                    if (activeBrushCategory === "Todos") return true;
+                    return b.cat === activeBrushCategory;
+                  });
 
                   const toggleFavoriteBrush = (
                     e: React.MouseEvent,
@@ -7520,161 +8076,161 @@ export default function Editor({
                     );
                   };
 
+                  const getBrushIcon = (id: string) => {
+                    switch (id) {
+                      case "solid-square": return <Square size={18} className="text-blue-400" />;
+                      case "solid-circle": return <Circle size={18} className="text-cyan-400" />;
+                      case "soft": return <Droplet size={18} className="text-indigo-400" />;
+                      case "marker": return <Pencil size={18} className="text-amber-400" />;
+                      case "spray": return <Palette size={18} className="text-purple-400" />;
+                      case "noise": return <Grid size={18} className="text-emerald-400" />;
+                      case "dither": return <Grid size={18} className="text-teal-400" />;
+                      case "stars": case "star": return <Star size={18} className="text-yellow-400" />;
+                      case "heart": return <span className="text-pink-400 font-black text-sm">♥</span>;
+                      case "sun": case "gradient": return <Sun size={18} className="text-orange-400" />;
+                      case "moon": return <Moon size={18} className="text-blue-300" />;
+                      case "cross": case "horizontal": case "vertical": case "diagonal": return <Minus size={18} className="text-gray-300 rotate-45" />;
+                      default: return <Brush size={18} className="text-blue-400" />;
+                    }
+                  };
+
                   return (
-                    <div className="flex flex-col gap-5 p-1">
-                      <div className="space-y-6 pb-4">
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-end">
-                            <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em]">
-                              {currentTool === "eraser" ? "Tamanho Borracha" : "Calibre"}
+                    <div className="flex flex-col gap-4 p-1">
+                      {/* Sliders de Calibre e Opacidade */}
+                      <div className="space-y-4 pb-2 border-b border-white/10">
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] font-black text-white/50 uppercase tracking-wider">
+                              {currentTool === "eraser" ? "Tamanho da Borracha" : "Tamanho do Traço"}
                             </span>
-                            <span className="text-xl font-black text-blue-500 leading-none">
-                              {currentTool === "eraser" ? eraserSize : brushSize}
-                              <small className="text-[10px] ml-1 opacity-50 uppercase tracking-tighter">
-                                px
-                              </small>
+                            <span className="text-sm font-black text-[var(--accent-color)] bg-[var(--accent-color)]/10 px-2 py-0.5 rounded-md border border-[var(--accent-color)]/20">
+                              {currentTool === "eraser" ? eraserSize : brushSize}px
                             </span>
                           </div>
-                          <div className="relative flex items-center">
-                            <input
-                              type="range"
-                              min="1"
-                              max="100"
-                              value={currentTool === "eraser" ? eraserSize : brushSize}
-                              onChange={(e) => {
-                                if (currentTool === "eraser") {
-                                  setEraserSize(parseInt(e.target.value));
-                                } else {
-                                  setBrushSize(parseInt(e.target.value));
-                                }
-                              }}
-                              className="w-full h-1 bg-white/5 rounded-full appearance-none cursor-pointer accent-blue-500"
-                            />
-                          </div>
+                          <input
+                            type="range"
+                            min="1"
+                            max="100"
+                            value={currentTool === "eraser" ? eraserSize : brushSize}
+                            onChange={(e) => {
+                              if (currentTool === "eraser") {
+                                setEraserSize(parseInt(e.target.value));
+                              } else {
+                                setBrushSize(parseInt(e.target.value));
+                              }
+                            }}
+                            className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[var(--accent-color)]"
+                          />
                         </div>
 
                         {currentTool === "pencil" && (
-                          <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                          <div className="flex items-center justify-between p-3 bg-black/40 rounded-xl border border-white/10">
                             <div className="flex flex-col">
                               <span className="text-xs font-bold text-white uppercase">Traço Perfeito (AI)</span>
-                              <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Corrige círculos e linhas</span>
+                              <span className="text-[8px] text-gray-400 font-bold uppercase tracking-wider">Limpa esquinas e curvas automaticamente</span>
                             </div>
                             <button
                               onClick={() => { sound.playClick(); setPerfectStrokeEnabled(!perfectStrokeEnabled); }}
-                              className={`w-12 h-6 rounded-full p-1 transition-all ${perfectStrokeEnabled ? 'bg-blue-500' : 'bg-gray-700'}`}
+                              className={`w-10 h-5 rounded-full p-0.5 transition-all ${perfectStrokeEnabled ? 'bg-[var(--accent-color)]' : 'bg-gray-700'}`}
                             >
-                              <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${perfectStrokeEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                              <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${perfectStrokeEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
                             </button>
                           </div>
                         )}
 
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-end">
-                            <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em]">
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] font-black text-white/50 uppercase tracking-wider">
                               Opacidade
                             </span>
-                            <span className="text-xl font-black text-blue-500 leading-none">
-                              {Math.round(brushOpacity * 100)}
-                              <small className="text-[10px] ml-1 opacity-50 uppercase tracking-tighter">
-                                %
-                              </small>
+                            <span className="text-sm font-black text-white bg-white/10 px-2 py-0.5 rounded-md border border-white/10">
+                              {Math.round(brushOpacity * 100)}%
                             </span>
                           </div>
-                          <div className="relative flex items-center">
-                            <input
-                              type="range"
-                              min="0.1"
-                              max="1"
-                              step="0.1"
-                              value={brushOpacity}
-                              onChange={(e) =>
-                                setBrushOpacity(parseFloat(e.target.value))
-                              }
-                              className="w-full h-1 bg-white/5 rounded-full appearance-none cursor-pointer accent-blue-500"
-                            />
-                          </div>
+                          <input
+                            type="range"
+                            min="0.1"
+                            max="1"
+                            step="0.05"
+                            value={brushOpacity}
+                            onChange={(e) => setBrushOpacity(parseFloat(e.target.value))}
+                            className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[var(--accent-color)]"
+                          />
                         </div>
                       </div>
 
-                      <div className="max-h-[35vh] overflow-y-auto pr-1 hide-scrollbar grid grid-cols-4 sm:grid-cols-5 gap-3">
-                        {ALL_BRUSHES.map((type) => (
+                      {/* Abas de Categorias de Pincéis */}
+                      <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
+                        {categories.map((cat) => (
                           <button
-                            key={type.id}
-                            onClick={() => setBrushType(type.id as BrushType)}
-                            className={`group relative flex flex-col items-center justify-center p-3 rounded-[1.2rem] border-2 transition-all ${
-                              brushType === type.id
-                                ? "bg-[var(--bg-surface)] border-blue-500 scale-105 shadow-2xl z-10"
-                                : "bg-transparent border-white/5 hover:border-white/20"
+                            key={cat}
+                            onClick={() => { sound.playClick(); setActiveBrushCategory(cat); }}
+                            className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
+                              activeBrushCategory === cat
+                                ? "bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/20"
+                                : "bg-white/5 text-gray-400 hover:text-white hover:bg-white/10"
                             }`}
                           >
-                            <div
-                              className="absolute -top-1 -right-1 p-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity"
-                              onClick={(e) =>
-                                toggleFavoriteBrush(e, type.id as BrushType)
-                              }
-                            >
-                              <Star
-                                size={12}
-                                className={
-                                  favoriteBrushes.includes(type.id as BrushType)
-                                    ? "fill-yellow-500 text-yellow-500"
-                                    : "text-white/20 hover:text-yellow-500"
-                                }
-                              />
-                            </div>
-
-                            <div
-                              className="w-10 h-10 mb-2 bg-white rounded-lg flex items-center justify-center relative overflow-hidden shadow-inner"
-                              style={{
-                                backgroundImage:
-                                  "conic-gradient(#f0f0f0 90deg, #fff 90deg 180deg, #f0f0f0 180deg 270deg, #fff 270deg)",
-                                backgroundSize: "4px 4px",
-                              }}
-                            >
-                              <div className="scale-[0.8] flex items-center justify-center">
-                                {type.id === "solid-square" && (
-                                  <div className="w-10 h-10 bg-black" />
-                                )}
-                                {type.id === "solid-circle" && (
-                                  <div className="w-10 h-10 bg-black rounded-full" />
-                                )}
-                                {type.id === "soft" && (
-                                  <div className="w-11 h-11 bg-black rounded-full blur-[2px]" />
-                                )}
-                                {type.id === "marker" && (
-                                  <div className="text-black text-[30px] font-bold">
-                                    ▮
-                                  </div>
-                                )}
-                                {type.id === "stars" && (
-                                  <div className="text-black text-[24px]">
-                                    ★
-                                  </div>
-                                )}
-                                {type.id === "heart" && (
-                                  <div className="text-black text-[24px]">
-                                    ♥
-                                  </div>
-                                )}
-                                {![
-                                  "solid-square",
-                                  "solid-circle",
-                                  "soft",
-                                  "marker",
-                                  "stars",
-                                  "heart",
-                                ].includes(type.id) && (
-                                  <div className="text-black text-[20px] font-bold uppercase">
-                                    {type.label.charAt(0)}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                            <span className="text-[7px] font-black uppercase tracking-widest text-white/40 group-hover:text-white transition-colors text-center truncate w-full">
-                              {type.label}
-                            </span>
+                            {cat === "Favoritos" ? "★ Favoritos" : cat}
                           </button>
                         ))}
+                      </div>
+
+                      {/* Lista de Cartões de Pincéis Organizados */}
+                      <div className="max-h-[38vh] overflow-y-auto pr-1 hide-scrollbar grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {filteredBrushes.length === 0 ? (
+                          <div className="col-span-full py-8 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
+                            Nenhum pincel nesta categoria
+                          </div>
+                        ) : (
+                          filteredBrushes.map((type) => {
+                            const isFav = favoriteBrushes.includes(type.id);
+                            const isSelected = brushType === type.id;
+
+                            return (
+                              <button
+                                key={type.id}
+                                onClick={() => { sound.playClick(); setBrushType(type.id as BrushType); }}
+                                className={`group relative flex items-center gap-3 p-2.5 rounded-2xl border transition-all text-left ${
+                                  isSelected
+                                    ? "bg-[#1f1f2e] border-[var(--accent-color)] shadow-[0_4px_20px_rgba(99,102,241,0.3)] ring-1 ring-[var(--accent-color)]/50 scale-[1.02]"
+                                    : "bg-[#14141e]/80 hover:bg-[#1a1a28] border-white/10 hover:border-white/20"
+                                }`}
+                              >
+                                {/* Ícone Ilustrativo Nítido */}
+                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all ${
+                                  isSelected 
+                                    ? "bg-[var(--accent-color)]/20 border-[var(--accent-color)]/40 shadow-inner" 
+                                    : "bg-white/5 border-white/10 group-hover:bg-white/10"
+                                }`}>
+                                  {getBrushIcon(type.id)}
+                                </div>
+
+                                {/* Informações do Pincel (Sem cortes!) */}
+                                <div className="flex flex-col min-w-0 flex-1">
+                                  <span className={`text-[11px] font-bold truncate leading-tight ${isSelected ? "text-white" : "text-gray-200 group-hover:text-white"}`}>
+                                    {type.label}
+                                  </span>
+                                  <span className="text-[8px] font-semibold text-gray-400 truncate mt-0.5">
+                                    {type.desc}
+                                  </span>
+                                </div>
+
+                                {/* Botão Estrela Favorito */}
+                                <button
+                                  onClick={(e) => toggleFavoriteBrush(e, type.id as BrushType)}
+                                  className="p-1 rounded-lg hover:bg-white/10 text-gray-500 hover:text-yellow-400 transition-colors shrink-0"
+                                  title="Favoritar Pincel"
+                                >
+                                  <Star
+                                    size={13}
+                                    className={isFav ? "fill-yellow-400 text-yellow-400" : "opacity-40 hover:opacity-100"}
+                                  />
+                                </button>
+                              </button>
+                            );
+                          })
+                        )}
                       </div>
                     </div>
                   );
@@ -7746,6 +8302,7 @@ export default function Editor({
       <AnimatePresence>
         {!isPreviewMode && activePanel === "resize" && (
           <AjustesPanel
+            initialTab={ajustesInitialTab}
             setActivePanel={setActivePanel}
             setShowExportModal={setShowExportModal}
             setShowTutorials={setShowTutorials}
@@ -7785,6 +8342,8 @@ export default function Editor({
             setShortcuts={setShortcuts}
             shortcutConfigMode={shortcutConfigMode}
             setShortcutConfigMode={setShortcutConfigMode}
+            desktopMode={desktopMode}
+            setDesktopMode={setDesktopMode}
           />
         )}
       </AnimatePresence>
@@ -7824,27 +8383,33 @@ export default function Editor({
                     <label className="block text-xs font-black text-[var(--accent-color)] mb-2 uppercase tracking-[0.2em]">
                       Formatos Comuns
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-3">
                       <button
-                        onClick={() => setExportType("image")}
-                        className={`w-full py-3 rounded-xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all text-xs font-black uppercase tracking-wider ${
+                        onClick={() => { setExportType("image"); sound.playClick(); }}
+                        className={`w-full py-4 rounded-xl border-2 flex flex-col items-center justify-center gap-2 transition-all duration-300 transform text-xs font-black uppercase tracking-wider relative overflow-hidden group ${
                           exportType === "image"
-                            ? "bg-[var(--accent-color)]/20 border-[var(--accent-color)] text-[var(--accent-color)] shadow-lg shadow-[var(--accent-color)]/20"
-                            : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-white/30 hover:text-white"
+                            ? "bg-[var(--accent-color)]/20 border-[var(--accent-color)] text-[var(--accent-color)] shadow-[0_0_20px_rgba(var(--accent-color-rgb),0.4)] scale-[1.02]"
+                            : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--accent-color)]/50 hover:text-white hover:-translate-y-1 hover:shadow-lg"
                         }`}
                       >
-                        <Download size={20} />
+                        {exportType === "image" && (
+                           <div className="absolute inset-0 bg-gradient-to-tr from-[var(--accent-color)]/0 via-[var(--accent-color)]/10 to-[var(--accent-color)]/0 opacity-50 animate-pulse pointer-events-none" />
+                        )}
+                        <Download size={24} className={`transition-transform duration-300 ${exportType === "image" ? "scale-110" : "group-hover:scale-110"}`} />
                         Imagem (PNG)
                       </button>
                       <button
-                        onClick={() => setExportType("gif")}
-                        className={`w-full py-3 rounded-xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all text-xs font-black uppercase tracking-wider ${
+                        onClick={() => { setExportType("gif"); sound.playClick(); }}
+                        className={`w-full py-4 rounded-xl border-2 flex flex-col items-center justify-center gap-2 transition-all duration-300 transform text-xs font-black uppercase tracking-wider relative overflow-hidden group ${
                           exportType === "gif"
-                            ? "bg-red-500/20 border-red-500 text-red-500 shadow-lg shadow-red-500/20"
-                            : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-white/30 hover:text-white"
+                            ? "bg-red-500/20 border-red-500 text-red-500 shadow-[0_0_20px_rgba(239,68,68,0.4)] scale-[1.02]"
+                            : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-red-500/50 hover:text-white hover:-translate-y-1 hover:shadow-lg"
                         }`}
                       >
-                        <Film size={20} />
+                         {exportType === "gif" && (
+                           <div className="absolute inset-0 bg-gradient-to-tr from-red-500/0 via-red-500/10 to-red-500/0 opacity-50 animate-pulse pointer-events-none" />
+                        )}
+                        <Film size={24} className={`transition-transform duration-300 ${exportType === "gif" ? "scale-110" : "group-hover:scale-110"}`} />
                         Animação (GIF)
                       </button>
                     </div>
@@ -7854,17 +8419,38 @@ export default function Editor({
                     <label className="block text-xs font-black text-[#8b5cf6] mb-2 uppercase tracking-[0.2em] flex items-center gap-2">
                       <Gamepad size={14} /> Para Game Devs
                     </label>
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-3">
                       <button
-                        onClick={() => setExportType("spritesheet")}
-                        className={`w-full py-3 rounded-xl border-2 flex items-center justify-center gap-3 transition-all text-sm font-black uppercase tracking-wider ${
+                        onClick={() => { setExportType("spritesheet"); sound.playClick(); }}
+                        className={`w-full py-3.5 rounded-xl border-2 flex items-center justify-center gap-3 transition-all duration-300 transform text-xs font-black uppercase tracking-wider relative overflow-hidden group ${
                           exportType === "spritesheet"
-                            ? "bg-[#8b5cf6]/20 border-[#8b5cf6] text-[#8b5cf6] shadow-lg shadow-[#8b5cf6]/20"
-                            : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-white/30 hover:text-white"
+                            ? "bg-[#8b5cf6]/20 border-[#8b5cf6] text-[#8b5cf6] shadow-[0_0_20px_rgba(139,92,246,0.4)] scale-[1.02]"
+                            : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[#8b5cf6]/50 hover:text-white hover:-translate-y-1 hover:shadow-lg"
                         }`}
                       >
-                        <LayersIcon size={20} />
+                         {exportType === "spritesheet" && (
+                           <div className="absolute inset-0 bg-gradient-to-r from-[#8b5cf6]/0 via-[#8b5cf6]/10 to-[#8b5cf6]/0 opacity-50 animate-pulse pointer-events-none" />
+                        )}
+                        <LayersIcon size={20} className={`transition-transform duration-300 ${exportType === "spritesheet" ? "scale-110" : "group-hover:scale-110"}`} />
                         Sprite Sheet (PNG)
+                      </button>
+
+                      {/* Export Seamless Tilemap Texture PNG */}
+                      <button
+                        onClick={() => {
+                          setShowExportModal(false);
+                          exportSeamlessTexture(3);
+                        }}
+                        className="w-full p-3 rounded-xl border-2 border-amber-400/40 bg-amber-400/10 hover:bg-amber-400 text-amber-300 hover:text-black font-black text-xs uppercase tracking-wider transition-all flex items-center justify-between shadow-lg active:scale-95 group"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Grid size={18} className="text-amber-400 group-hover:text-black" />
+                          <div className="flex flex-col text-left">
+                            <span className="leading-tight">Textura Contínua (Tilemap 3x3)</span>
+                            <span className="text-[9px] font-bold opacity-60">PNG montado para jogos/cenários</span>
+                          </div>
+                        </div>
+                        <Download size={16} />
                       </button>
                     </div>
                   </div>
@@ -7874,15 +8460,18 @@ export default function Editor({
                   <label className="block text-sm font-medium text-[var(--text-muted)] mb-2">
                     Resolução
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-3">
                     <button
-                      onClick={() => setExportResolution("normal")}
-                      className={`py-2 rounded-lg border transition-colors text-sm font-medium ${
+                      onClick={() => { setExportResolution("normal"); sound.playClick(); }}
+                      className={`py-3 rounded-xl border transition-all duration-300 transform text-sm font-medium relative overflow-hidden group ${
                         exportResolution === "normal"
-                          ? "bg-[var(--accent-color)] border-[var(--accent-color)] text-white"
-                          : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:text-white"
+                          ? "bg-[var(--accent-color)] border-[var(--accent-color)] text-white shadow-[0_0_15px_rgba(var(--accent-color-rgb),0.5)] scale-105"
+                          : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--accent-color)]/50 hover:text-white hover:scale-105 hover:shadow-md"
                       }`}
                     >
+                      {exportResolution === "normal" && (
+                           <div className="absolute inset-0 bg-white/20 opacity-50 animate-pulse pointer-events-none" />
+                      )}
                       Normal
                     </button>
                     <button
@@ -7892,14 +8481,18 @@ export default function Editor({
                           return;
                         }
                         setExportResolution("hd");
+                        sound.playClick();
                       }}
-                      className={`py-2 rounded-lg border transition-colors text-sm font-medium relative ${
+                      className={`py-3 rounded-xl border transition-all duration-300 transform text-sm font-medium relative overflow-hidden group ${
                         exportResolution === "hd"
-                          ? "bg-[var(--accent-color)] border-[var(--accent-color)] text-white"
-                          : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:text-white"
+                          ? "bg-[var(--accent-color)] border-[var(--accent-color)] text-white shadow-[0_0_15px_rgba(var(--accent-color-rgb),0.5)] scale-105"
+                          : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--accent-color)]/50 hover:text-white hover:scale-105 hover:shadow-md"
                       }`}
                     >
-                      HD {!isPro && <Lock size={10} className="inline ml-1 opacity-50" />}
+                       {exportResolution === "hd" && (
+                           <div className="absolute inset-0 bg-white/20 opacity-50 animate-pulse pointer-events-none" />
+                      )}
+                      HD {!isPro && <Lock size={12} className="inline ml-1 opacity-50" />}
                     </button>
                     <button
                       onClick={() => {
@@ -7908,14 +8501,18 @@ export default function Editor({
                           return;
                         }
                         setExportResolution("4k");
+                        sound.playClick();
                       }}
-                      className={`py-2 rounded-lg border transition-colors text-sm font-medium relative ${
+                      className={`py-3 rounded-xl border transition-all duration-300 transform text-sm font-medium relative overflow-hidden group ${
                         exportResolution === "4k"
-                          ? "bg-[var(--accent-color)] border-[var(--accent-color)] text-white"
-                          : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:text-white"
+                          ? "bg-[var(--accent-color)] border-[var(--accent-color)] text-white shadow-[0_0_15px_rgba(var(--accent-color-rgb),0.5)] scale-105"
+                          : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:border-[var(--accent-color)]/50 hover:text-white hover:scale-105 hover:shadow-md"
                       }`}
                     >
-                      4K {!isPro && <Lock size={10} className="inline ml-1 opacity-50" />}
+                       {exportResolution === "4k" && (
+                           <div className="absolute inset-0 bg-white/20 opacity-50 animate-pulse pointer-events-none" />
+                      )}
+                      4K {!isPro && <Lock size={12} className="inline ml-1 opacity-50" />}
                     </button>
                     <button
                       onClick={() => {
@@ -8152,50 +8749,7 @@ export default function Editor({
                 <button
                   onClick={() => {
                     sound.playClick();
-                    const projectsStr = localStorage.getItem("pixel_projects");
-                    let projects: ProjectConfig[] = [];
-                    if (projectsStr) {
-                      try {
-                        projects = JSON.parse(projectsStr);
-                      } catch (e) {}
-                    }
-                    const existingIndex = projects.findIndex(
-                      (p) => p.id === config.id
-                    );
-                    const updatedConfig = {
-                      ...config,
-                      width,
-                      height,
-                      frames,
-                      updatedAt: Date.now(),
-                    };
-
-                    // Generate fresh thumbnail before exit
-                    if (canvasRef.current) {
-                      const thumbSize = 256;
-                      const thumbCanvas = document.createElement("canvas");
-                      thumbCanvas.width = thumbSize;
-                      thumbCanvas.height = thumbSize;
-                      const thumbCtx = thumbCanvas.getContext("2d");
-                      if (thumbCtx) {
-                        thumbCtx.fillStyle = transparentBackground ? "transparent" : canvasBackgroundColor;
-                        thumbCtx.fillRect(0, 0, thumbSize, thumbSize);
-                        thumbCtx.imageSmoothingEnabled = false;
-                        thumbCtx.drawImage(canvasRef.current, 0, 0, thumbSize, thumbSize);
-                        updatedConfig.thumbnail = thumbCanvas.toDataURL("image/png");
-                      }
-                    }
-
-                    if (existingIndex >= 0) {
-                      projects[existingIndex] = updatedConfig;
-                    } else {
-                      projects.push(updatedConfig);
-                    }
-                    try {
-                      localStorage.setItem("pixel_projects", JSON.stringify(projects));
-                    } catch (e) {
-                      console.error("Storage quota exceeded", e);
-                    }
+                    saveProject();
                     onBack();
                   }}
                   className="w-full p-4 bg-[var(--accent-color)] text-white font-black rounded-xl shadow-lg border-b-4 border-black/20 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center gap-3 uppercase tracking-widest text-[10px]"
@@ -8539,11 +9093,11 @@ export default function Editor({
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 left-1/2 -translate-x-1/2 z-[300] bg-black/90 backdrop-blur-md border border-amber-400/40 text-amber-300 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3"
+            className="fixed top-20 left-1/2 -translate-x-1/2 z-[300] bg-black/90 backdrop-blur-md border border-[var(--accent-color)]/40 text-[var(--accent-color)] px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3"
           >
-            <RotateCw size={18} className="animate-spin text-amber-400" />
+            <RotateCw size={18} className="animate-spin text-[var(--accent-color)]" />
             <div className="flex flex-col">
-              <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+              <span className="text-[10px] font-black uppercase tracking-widest text-[var(--accent-color)]">
                 {isRotateKeyDown ? 'Gire no Scroll do Mouse / Arrasto' : 'Rotação Ativa'}
               </span>
               <span className="text-sm font-black text-white">
@@ -8552,10 +9106,110 @@ export default function Editor({
             </div>
             <button
               onClick={() => { sound.playClick(); setRotation(0); }}
-              className="px-2.5 py-1 bg-white/10 hover:bg-amber-400 hover:text-black text-white text-[10px] font-black uppercase tracking-wider rounded-xl border border-white/20 transition-all active:scale-95"
+              className="px-2.5 py-1 bg-white/10 hover:bg-[var(--accent-color)] hover:text-white text-white text-[10px] font-black uppercase tracking-wider rounded-xl border border-white/20 transition-all active:scale-95"
               title="Resetar Rotação para 0°"
             >
               Reset 0°
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Indicador Flutuante / Barra de Ajustes do Modo Seamless Tilemap (NA PARTE INFERIOR) */}
+      <AnimatePresence>
+        {seamlessMode && (
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 30 }}
+            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[800] max-w-[96vw] overflow-x-auto hide-scrollbar flex items-center gap-2.5 p-2 bg-[#12121c]/95 backdrop-blur-2xl border-2 border-[var(--accent-color)]/60 rounded-3xl shadow-[0_15px_50px_rgba(0,0,0,0.5)] text-white shrink-0"
+          >
+            <div className="flex items-center gap-2 px-2 py-1 bg-[var(--accent-color)]/10 rounded-2xl border border-[var(--accent-color)]/20 shrink-0">
+              <Grid size={16} className="text-[var(--accent-color)]" />
+              <span className="text-[10px] font-black uppercase text-[var(--accent-color)] tracking-wider">
+                Tilemap
+              </span>
+            </div>
+
+            {/* Grid Type Selector */}
+            <div className="flex items-center gap-1 shrink-0">
+              {[
+                { id: '3x3', label: '3x3' },
+                { id: '5x5', label: '5x5' },
+                { id: 'horizontal', label: 'Horiz' },
+                { id: 'vertical', label: 'Vert' }
+              ].map(mode => (
+                <button
+                  key={mode.id}
+                  onClick={() => { sound.playClick(); setSeamlessType(mode.id as any); }}
+                  className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black transition-all border ${
+                    seamlessType === mode.id
+                      ? 'bg-[var(--accent-color)] text-white border-[var(--accent-color)] shadow-md'
+                      : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="h-5 w-px bg-white/15 shrink-0" />
+
+            {/* Opacity Control */}
+            <div className="flex items-center gap-1 shrink-0">
+              {[
+                { val: 1.0, label: '100%' },
+                { val: 0.6, label: '60%' },
+                { val: 0.3, label: '30%' }
+              ].map(op => (
+                <button
+                  key={op.label}
+                  onClick={() => { sound.playClick(); setSeamlessOpacity(op.val); }}
+                  className={`px-2 py-1.5 rounded-xl text-[9px] font-black transition-all border ${
+                    seamlessOpacity === op.val
+                      ? 'bg-[var(--accent-color)] text-white border-[var(--accent-color)]'
+                      : 'bg-white/5 text-white/60 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="h-5 w-px bg-white/15 shrink-0" />
+
+            {/* Border Lines Toggle */}
+            <button
+              onClick={() => { sound.playClick(); setSeamlessBorders(prev => !prev); }}
+              className={`px-2.5 py-1.5 rounded-xl text-[9px] font-black transition-all border shrink-0 ${
+                seamlessBorders
+                  ? 'bg-[var(--accent-color)]/20 text-[var(--accent-color)] border-[var(--accent-color)]/40'
+                  : 'bg-white/5 text-white/50 border-white/10'
+              }`}
+              title="Mostrar / Ocultar Linhas de Divisão do Encaixe"
+            >
+              Linhas: {seamlessBorders ? 'ON' : 'OFF'}
+            </button>
+
+            <div className="h-5 w-px bg-white/15 shrink-0" />
+
+            {/* PROMINENT EXPORT BUTTON */}
+            <button
+              onClick={() => exportSeamlessTexture(seamlessType === '5x5' ? 5 : 3)}
+              className="px-4 py-2 bg-[var(--accent-color)] hover:brightness-110 text-white rounded-2xl text-xs font-black uppercase tracking-wider shadow-xl transition-all active:scale-95 flex items-center gap-1.5 shrink-0 border border-white/20 cursor-pointer"
+              title="Baixar imagem completa da textura montada em alta qualidade (PNG)"
+            >
+              <Download size={14} strokeWidth={3} />
+              <span>Baixar Textura PNG</span>
+            </button>
+
+            {/* Close Button */}
+            <button
+              onClick={() => { sound.playClick(); setSeamlessMode(false); }}
+              className="p-1.5 text-white/40 hover:text-red-400 transition-colors ml-1 shrink-0"
+              title="Fechar Modo Tilemap"
+            >
+              <X size={16} />
             </button>
           </motion.div>
         )}
@@ -8570,18 +9224,18 @@ export default function Editor({
             exit={{ opacity: 0, scale: 0.8 }}
             className="fixed inset-0 pointer-events-none z-[400] flex items-center justify-center"
           >
-            <div className="bg-black/90 backdrop-blur-2xl p-6 rounded-3xl border-2 border-amber-400/60 shadow-[0_0_50px_rgba(245,158,11,0.3)] flex flex-col items-center gap-3">
+            <div className="bg-black/90 backdrop-blur-2xl p-6 rounded-3xl border-2 border-[var(--accent-color)]/60 shadow-[0_0_50px_rgba(0,0,0,0.5)] flex flex-col items-center gap-3">
               <div 
-                className="rounded-full bg-amber-400/30 border-2 border-amber-400 transition-all flex items-center justify-center"
+                className="rounded-full bg-[var(--accent-color)]/30 border-2 border-[var(--accent-color)] transition-all flex items-center justify-center"
                 style={{
                   width: Math.max(16, Math.min(120, sizeAdjustHUD.size * 3)),
                   height: Math.max(16, Math.min(120, sizeAdjustHUD.size * 3)),
                 }}
               >
-                <div className="w-2 h-2 bg-amber-300 rounded-full" />
+                <div className="w-2 h-2 bg-white rounded-full" />
               </div>
               <div className="text-center">
-                <span className="text-[10px] font-black uppercase tracking-widest text-amber-400 block">
+                <span className="text-[10px] font-black uppercase tracking-widest text-[var(--accent-color)] block">
                   Ajustando {sizeAdjustHUD.tool}
                 </span>
                 <span className="text-2xl font-black text-white tracking-tight">
@@ -8970,17 +9624,211 @@ export default function Editor({
         )}
       </AnimatePresence>
 
-      <OnboardingTutorial 
-        isOpen={isTutorialOpen} 
-        onClose={() => setIsTutorialOpen(false)} 
-        mode="editor"
-      />
+    </>
+  );
+
+  if (desktopMode && !isPreviewMode) {
+    return (
+      <div
+        ref={containerRef}
+        className="fixed inset-0 text-white overflow-hidden select-none touch-none flex flex-col font-sans"
+        style={{
+          background: appBackground.startsWith('/') ? '#000' : appBackground,
+          zIndex: 9999,
+        }}
+      >
+        <DesktopModeLayout
+          currentTool={currentTool}
+          selectTool={selectTool}
+          currentShape={currentShape}
+          setCurrentShape={setCurrentShape}
+          brushSize={brushSize}
+          setBrushSize={setBrushSize}
+          brushOpacity={brushOpacity}
+          setBrushOpacity={setBrushOpacity}
+          brushType={brushType}
+          setBrushType={setBrushType}
+          brushSpacing={brushSpacing}
+          setBrushSpacing={setBrushSpacing}
+          perfectStrokeEnabled={perfectStrokeEnabled}
+          setPerfectStrokeEnabled={setPerfectStrokeEnabled}
+          eraserSize={eraserSize}
+          setEraserSize={setEraserSize}
+          currentColor={currentColor}
+          setCurrentColor={setCurrentColor}
+          palette={DEFAULT_PALETTE}
+          layers={frames[currentFrame]?.layers || []}
+          currentLayer={currentLayer}
+          setCurrentLayer={setCurrentLayer}
+          addLayer={addLayer}
+          deleteLayer={deleteLayer}
+          toggleLayerVisibility={toggleLayerVisibility}
+          toggleLayerLock={toggleLayerLock}
+          reorderLayers={reorderLayers}
+          renameLayer={renameLayer}
+          duplicateLayer={duplicateLayer}
+          updateLayerOpacity={updateLayerOpacity}
+          width={width}
+          height={height}
+          zoom={zoom}
+          setZoom={setZoom}
+          handleZoomIn={handleZoomIn}
+          handleZoomOut={handleZoomOut}
+          handleResetView={handleResetView}
+          handleUndo={handleUndo}
+          handleRedo={handleRedo}
+          canUndo={historyIndex > 0}
+          canRedo={historyIndex < history.length - 1}
+          history={history}
+          historyIndex={historyIndex}
+          setHistoryIndex={setHistoryIndex}
+          transparentBackground={transparentBackground}
+          setTransparentBackground={setTransparentBackground}
+          canvasBackgroundColor={canvasBackgroundColor}
+          setCanvasBackgroundColor={setCanvasBackgroundColor}
+          sizePressureEnabled={sizePressureEnabled}
+          setSizePressureEnabled={setSizePressureEnabled}
+          opacityPressureEnabled={opacityPressureEnabled}
+          setOpacityPressureEnabled={setOpacityPressureEnabled}
+          penSensitivity={penSensitivity}
+          setPenSensitivity={setPenSensitivity}
+          is3D={is3D}
+          setIs3D={setIs3D}
+          frames={frames}
+          currentFrame={currentFrame}
+          setCurrentFrame={setCurrentFrame}
+          addFrame={addFrame}
+          deleteFrame={deleteFrame}
+          duplicateFrame={duplicateFrame}
+          isPlaying={isPlaying}
+          setIsPlaying={setIsPlaying}
+          fps={fps}
+          setFps={setFps}
+          symmetryX={symmetryX}
+          setSymmetryX={setSymmetryX}
+          symmetryY={symmetryY}
+          setSymmetryY={setSymmetryY}
+          symmetryDiag1={symmetryDiag1}
+          setSymmetryDiag1={setSymmetryDiag1}
+          symmetryDiag2={symmetryDiag2}
+          setSymmetryDiag2={setSymmetryDiag2}
+          guideLines={guideLines}
+          setGuideLines={setGuideLines}
+          guideLinesVisible={guideLinesVisible}
+          setGuideLinesVisible={setGuideLinesVisible}
+          saveProject={saveProject}
+          showGrid={showGrid}
+          setShowGrid={setShowGrid}
+          showGridSettings={showGridSettings}
+          setShowGridSettings={setShowGridSettings}
+          gridSize={gridSize}
+          setGridSize={setGridSize}
+          gridMode={gridMode}
+          setGridMode={setGridMode}
+          gridOpacity={gridOpacity}
+          setGridOpacity={setGridOpacity}
+          onBack={onBack}
+          setDesktopMode={setDesktopMode}
+          sound={sound}
+          handleImportReference={handleImportReference}
+          referenceImages={referenceImages}
+          setReferenceImages={setReferenceImages}
+          isProcessRecording={isProcessRecording}
+          startProcessRecording={startProcessRecording}
+          stopProcessRecording={stopProcessRecording}
+          setShowExportModal={setShowExportModal}
+          clearCurrentLayer={clearCurrentLayer}
+          isPro={isPro}
+          setShowUpgradeModal={setShowUpgradeModal}
+          setAjustesInitialTab={setAjustesInitialTab}
+          copySelection={copySelection}
+          cutSelection={cutSelection}
+          handlePaste={handlePaste}
+          clearSelectionMask={clearSelectionMask}
+          invertSelectionMask={invertSelectionMask}
+          selectMode={selectMode}
+          setSelectMode={setSelectMode}
+          selectType={selectType}
+          setSelectType={setSelectType}
+          onOpenExtractor={() => setShowPaletteExtractorModal(true)}
+          seamlessMode={seamlessMode}
+          setSeamlessMode={setSeamlessMode}
+          exportSeamlessTexture={exportSeamlessTexture}
+          savedUserColors={savedUserColors}
+          setSavedUserColors={setSavedUserColors}
+          saveColorToFavorites={saveColorToFavorites}
+          removeColorFromFavorites={removeColorFromFavorites}
+          selection={selection}
+          selectionMask={selectionMask}
+          activePanel={activePanel}
+          togglePanel={togglePanel}
+          cursorCanvasPos={null}
+        >
+          {mainEditorContent}
+        </DesktopModeLayout>
+
+        <EbookModal 
+          isOpen={showEbookModal} 
+          onClose={() => setShowEbookModal(false)} 
+          isPro={isPro}
+          onOpenProModal={() => setShowUpgradeModal(true)}
+        />
+
+        <ImagePaletteExtractorModal
+          isOpen={showPaletteExtractorModal}
+          onClose={() => setShowPaletteExtractorModal(false)}
+          onSelectColor={(col) => {
+            setCurrentColor(col);
+            saveColorToFavorites(col);
+          }}
+          onSavePalette={(name, colors) => {
+            setUserPalettes(prev => [...prev, { name, colors }]);
+            setSavedUserColors(prev => {
+              const existing = new Set(prev.map(c => c.toLowerCase()));
+              const newCols = colors.filter(c => !existing.has(c.toLowerCase()));
+              return [...prev, ...newCols];
+            });
+            Toast.show({ text: `Paleta "${name}" e suas ${colors.length} cores salvas!` });
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="fixed inset-0 text-white overflow-hidden select-none touch-none flex flex-col font-sans"
+      style={{
+        background: appBackground.startsWith('/') ? '#000' : appBackground,
+        zIndex: 9999,
+      }}
+    >
+      {mainEditorContent}
 
       <EbookModal 
         isOpen={showEbookModal} 
         onClose={() => setShowEbookModal(false)} 
         isPro={isPro}
         onOpenProModal={() => setShowUpgradeModal(true)}
+      />
+
+      <ImagePaletteExtractorModal
+        isOpen={showPaletteExtractorModal}
+        onClose={() => setShowPaletteExtractorModal(false)}
+        onSelectColor={(col) => {
+          setCurrentColor(col);
+          saveColorToFavorites(col);
+        }}
+        onSavePalette={(name, colors) => {
+          setUserPalettes(prev => [...prev, { name, colors }]);
+          setSavedUserColors(prev => {
+            const existing = new Set(prev.map(c => c.toLowerCase()));
+            const newCols = colors.filter(c => !existing.has(c.toLowerCase()));
+            return [...prev, ...newCols];
+          });
+          Toast.show({ text: `Paleta "${name}" e suas ${colors.length} cores salvas!` });
+        }}
       />
     </div>
   );

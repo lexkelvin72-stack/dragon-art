@@ -97,7 +97,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, isPro = fa
           animate={{ opacity: 1, y: 0 }}
           className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-black uppercase tracking-widest mb-6 shadow-xl"
         >
-          <Sparkles size={14} className="text-amber-400 animate-pulse" />
           <span>ESTÚDIO DE PIXEL ART & E-BOOK MESTRE ILUSTRADO</span>
         </motion.div>
 
@@ -331,6 +330,92 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, isPro = fa
               </p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* SHOWCASE EXTRATOR DE PALETA POR FOTO */}
+      <section id="extrator-foto" className="py-20 px-4 sm:px-8 max-w-7xl mx-auto">
+        <div className="bg-gradient-to-r from-[#141424] via-[#1a1a2e] to-[#141424] rounded-[40px] border-2 border-amber-400/40 p-6 sm:p-12 shadow-[0_20px_60px_rgba(0,0,0,0.8)] grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+          
+          {/* Lado Esquerdo: Descrição Completa & Recursos */}
+          <div className="space-y-6">
+            <span className="text-xs font-black uppercase tracking-widest text-amber-400 bg-amber-400/10 px-4 py-1.5 rounded-full border border-amber-400/30 inline-block shadow-md">
+              📸 FERRAMENTA EXCLUSIVA DE INTELIGÊNCIA DE CORES
+            </span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black uppercase text-white tracking-tight leading-tight">
+              Extraia Paletas de <span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">Fotos da Galeria</span>
+            </h2>
+            <p className="text-sm sm:text-base text-gray-300 font-medium leading-relaxed">
+              Carregue qualquer foto da sua galeria, cenário ou arte conceitual para extrair instantaneamente as cores mais marcantes e criar paletas harmoniosas para os seus desenhos pixelados!
+            </p>
+
+            {/* Destaques em Marcadores */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div className="flex items-start gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                <div className="p-2 bg-amber-400/20 text-amber-400 rounded-xl shrink-0">
+                  <Palette size={18} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-white uppercase">8 a 32 Cores</h4>
+                  <p className="text-[10px] text-gray-400 font-medium">Escolha a quantidade ideal de amostragem.</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                <div className="p-2 bg-amber-400/20 text-amber-400 rounded-xl shrink-0">
+                  <Zap size={18} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-white uppercase">Pintura Imediata</h4>
+                  <p className="text-[10px] text-gray-400 font-medium">Toque em qualquer cor extraída para pintar na hora.</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                <div className="p-2 bg-amber-400/20 text-amber-400 rounded-xl shrink-0">
+                  <Bookmark size={18} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-white uppercase">Salvar no App</h4>
+                  <p className="text-[10px] text-gray-400 font-medium">Guarde suas paletas personalizadas para sempre.</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 bg-white/5 p-3 rounded-2xl border border-white/10">
+                <div className="p-2 bg-amber-400/20 text-amber-400 rounded-xl shrink-0">
+                  <Smartphone size={18} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-white uppercase">Galeria do Celular</h4>
+                  <p className="text-[10px] text-gray-400 font-medium">Suporte a PNG, JPG e WEBP sem limite de tamanho.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Botão Call To Action */}
+            <div className="pt-3">
+              <button
+                onClick={() => { sound.playClick(); onEnterApp(); }}
+                className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-black font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl shadow-amber-500/20 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Experimentar Extrator de Cores Agora</span>
+                <ArrowRight size={18} />
+              </button>
+            </div>
+          </div>
+
+          {/* Lado Direito: Imagem Ilustrativa da Pasta Downloads em Alta Qualidade */}
+          <div className="relative group">
+            <div className="absolute -inset-1 bg-gradient-to-r from-amber-400 to-yellow-500 rounded-[32px] blur-xl opacity-30 group-hover:opacity-60 transition duration-500"></div>
+            <div className="relative rounded-[28px] overflow-hidden border-2 border-white/20 shadow-2xl bg-black/80">
+              <img
+                src="/extrator_paleta_preview.png"
+                alt="Extrator Automático de Paleta de Cores por Foto"
+                className="w-full h-auto object-cover rounded-[28px]"
+              />
+            </div>
+          </div>
+
         </div>
       </section>
 

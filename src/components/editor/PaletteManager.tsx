@@ -12,6 +12,7 @@ interface PaletteManagerProps {
   selectColor: (color: string) => void;
   userPalettes: Palette[];
   setUserPalettes: React.Dispatch<React.SetStateAction<Palette[]>>;
+  onOpenExtractor?: () => void;
 }
 
 const PREDEFINED_PALETTES: Palette[] = [
@@ -31,7 +32,8 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
   currentColor, 
   selectColor, 
   userPalettes, 
-  setUserPalettes 
+  setUserPalettes,
+  onOpenExtractor
 }) => {
   const [expandedPalette, setExpandedPalette] = useState<string | null>(null);
 
@@ -41,10 +43,74 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
         <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em] flex items-center gap-2">
           <PaletteIcon size={12} /> Paletas do Sistema
         </h3>
+        {onOpenExtractor && (
+          <button
+            onClick={() => { sound.playClick(); onOpenExtractor(); }}
+            className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 active:scale-95 shadow-md"
+          >
+            <span>+ Extrair de Foto</span>
+          </button>
+        )}
       </div>
 
       {/* List of Palettes */}
       <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
+        {/* User Custom Extracted Palettes */}
+        {userPalettes.length > 0 && (
+          <div className="flex flex-col gap-2 mb-2">
+            <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest px-1">
+              🖼️ Minhas Paletas Extraídas ({userPalettes.length})
+            </span>
+            {userPalettes.map((p, idx) => (
+              <div key={`user-pal-${idx}`} className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-indigo-500/40 transition-all">
+                <div 
+                  className="flex items-center justify-between p-3 cursor-pointer hover:bg-white/5 transition-colors"
+                  onClick={() => { setExpandedPalette(expandedPalette === `user-${idx}` ? null : `user-${idx}`); sound.playClick(); }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex -space-x-1.5">
+                      {p.colors.slice(0, 4).map((c, i) => (
+                        <div key={i} className="w-4 h-4 rounded-full border border-black/50 shadow-sm" style={{ backgroundColor: c }} />
+                      ))}
+                    </div>
+                    <span className="text-[10px] font-bold text-white uppercase tracking-wider">{p.name}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.playClick();
+                        setUserPalettes(prev => prev.filter((_, i) => i !== idx));
+                      }}
+                      className="p-1 text-white/40 hover:text-red-400 transition-colors"
+                      title="Excluir paleta"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                    {expandedPalette === `user-${idx}` ? <ChevronDown size={14} className="text-white/40" /> : <ChevronRight size={14} className="text-white/40" />}
+                  </div>
+                </div>
+                {expandedPalette === `user-${idx}` && (
+                  <div className="p-3 pt-0 grid grid-cols-8 gap-1.5 border-t border-white/10 animate-in fade-in slide-in-from-top-1 duration-200">
+                    {p.colors.map((c, i) => (
+                      <div 
+                        key={i} 
+                        role="button"
+                        onClick={() => { selectColor(c); sound.playColorSound(); }}
+                        className={`w-full aspect-square rounded-lg border transition-all cursor-pointer hover:scale-110 ${
+                          currentColor.toLowerCase() === c.toLowerCase() ? 'border-indigo-400 scale-110 shadow-lg' : 'border-white/10'
+                        }`}
+                        style={{ backgroundColor: c || "transparent" }}
+                        title={c ? c.toUpperCase() : ""}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Predefined Palettes */}
         <div className="grid grid-cols-1 gap-2">
           {PREDEFINED_PALETTES.map((p, idx) => (
@@ -66,13 +132,15 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
               {expandedPalette === `pre-${idx}` && (
                 <div className="p-3 pt-0 grid grid-cols-8 gap-1.5 border-t border-white/5 animate-in fade-in slide-in-from-top-1 duration-200">
                   {p.colors.map((c, i) => (
-                    <button 
+                    <div 
                       key={i} 
+                      role="button"
                       onClick={() => { selectColor(c); sound.playColorSound(); }}
-                      className={`w-full aspect-square rounded-lg border transition-all hover:scale-110 ${
+                      className={`w-full aspect-square rounded-lg border transition-all cursor-pointer hover:scale-110 ${
                         currentColor.toLowerCase() === c.toLowerCase() ? 'border-white scale-110 shadow-lg' : 'border-white/10'
                       }`}
-                      style={{ backgroundColor: c }}
+                      style={{ backgroundColor: c || "transparent" }}
+                      title={c ? c.toUpperCase() : ""}
                     />
                   ))}
                 </div>

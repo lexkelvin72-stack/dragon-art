@@ -14,6 +14,10 @@ interface ToolButtonProps {
   label?: string;
   shortcutKey?: string;
   tooltip?: string;
+  isBlurred?: boolean;
+  isHovered?: boolean;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
 }
 
 export const ToolButton: React.FC<ToolButtonProps> = React.memo(({ 
@@ -27,7 +31,11 @@ export const ToolButton: React.FC<ToolButtonProps> = React.memo(({
   onPointerUp, 
   label, 
   shortcutKey,
-  tooltip
+  tooltip,
+  isBlurred,
+  isHovered,
+  onMouseEnter,
+  onMouseLeave
 }) => {
   const { show, hide } = useTooltip();
   const tooltipTimer = useRef<NodeJS.Timeout | null>(null);
@@ -63,13 +71,19 @@ export const ToolButton: React.FC<ToolButtonProps> = React.memo(({
   const handlePointerLeave = useCallback((e: React.PointerEvent) => {
     clearTimer();
     hide();
+    if (onMouseLeave) onMouseLeave();
     if (onPointerUp) onPointerUp(e);
-  }, [clearTimer, hide, onPointerUp]);
+  }, [clearTimer, hide, onPointerUp, onMouseLeave]);
 
   const btnSize = 'calc(44px * var(--ui-scale))';
 
   return (
-    <div className="flex items-center justify-center flex-shrink-0 relative" style={{ width: btnSize, height: btnSize }}>
+    <div 
+      className="flex items-center justify-center flex-shrink-0 relative transition-transform duration-300 ease-out" 
+      style={{ width: btnSize, height: btnSize }}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <button 
         ref={btnRef}
         onClick={(e) => { sound.playClick(); if (onClick) onClick(e); }}
@@ -78,7 +92,13 @@ export const ToolButton: React.FC<ToolButtonProps> = React.memo(({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}
         onPointerCancel={handlePointerLeave}
-        className={`flex items-center justify-center rounded-2xl transition-all duration-200 ${active ? 'bg-[var(--accent-color)] text-white shadow-[0_0_16px_rgba(99,102,241,0.5)] scale-105 border border-white/30' : 'hover:bg-white/10 border border-transparent text-white/70 hover:text-white'} relative`}
+        className={`flex items-center justify-center rounded-2xl transition-all duration-300 ease-out transform ${
+          active 
+            ? 'bg-gradient-to-tr from-[var(--accent-color)] to-[var(--bg-element)] text-white shadow-[0_0_20px_var(--accent-color)] scale-110 -translate-y-1.5 border-2 border-white/50 ring-2 ring-[var(--accent-color)]/60 z-20' 
+            : isHovered
+              ? 'bg-[#222232] text-white shadow-[0_8px_25px_rgba(0,0,0,0.6)] scale-115 -translate-y-1.5 border border-white/30 z-30'
+              : 'bg-[#181824]/80 hover:bg-[#222232] text-white/80 hover:text-white border border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.4)] backdrop-blur-md hover:scale-110 hover:-translate-y-1'
+        } relative`}
         style={{ 
           width: 'calc(42px * var(--ui-scale))', 
           height: 'calc(42px * var(--ui-scale))',
@@ -89,9 +109,9 @@ export const ToolButton: React.FC<ToolButtonProps> = React.memo(({
         <div style={{ transform: 'scale(calc(1.05 * var(--ui-scale)))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {icon}
         </div>
-        {color && <div className="absolute top-1 right-1 w-3 h-3 rounded-full border border-black/60 shadow-sm" style={{ backgroundColor: color }} />}
+        {color && <div className="absolute top-1 right-1 w-3 h-3 rounded-full border border-black/80 shadow-md ring-1 ring-white/50" style={{ backgroundColor: color }} />}
         {shortcutKey && (
-          <div className="absolute top-0 right-0 -mt-1 -mr-1 bg-[var(--bg-surface)] text-[var(--text-primary)] text-[8px] font-bold px-1 rounded-sm border border-[var(--border-strong)] z-20 shadow-sm pointer-events-none uppercase hidden lg:block">
+          <div className="absolute -top-1 -right-1 bg-black/80 text-amber-300 text-[8px] font-black px-1 rounded border border-amber-400/40 z-20 shadow-md pointer-events-none uppercase hidden lg:block">
             {shortcutKey}
           </div>
         )}

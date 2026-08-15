@@ -146,10 +146,11 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   const [showRefSettings, setShowRefSettings] = React.useState(false);
   const [showViewMenu, setShowViewMenu] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const dragBoundsRef = React.useRef(typeof document !== 'undefined' ? document.body : null);
   return (
     <>
-      <div className={`top-bar fixed top-3 left-1/2 -translate-x-1/2 landscape:left-3 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 landscape:h-auto landscape:w-auto flex items-center justify-center px-2 py-1 z-50 max-w-[98vw] overflow-x-auto hide-scrollbar scroll-smooth transition-all duration-500 ${!uiVisible ? '' : 'bg-[var(--bg-panel)]/80 backdrop-blur-2xl border border-white/10 rounded-full shadow-2xl'}`}>
-        <div className="flex items-center landscape:flex-col gap-1 sm:gap-1.5 pointer-events-auto">
+      <div className={`top-bar fixed top-2 left-1/2 -translate-x-1/2 landscape:left-3 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 landscape:h-auto landscape:max-h-[92vh] landscape:w-auto bg-transparent p-0.5 z-50 max-w-[96vw] overflow-hidden transition-all duration-300 pointer-events-none`}>
+        <div className="flex items-center landscape:flex-col gap-1 sm:gap-1.5 relative p-1.5 bg-[#121218]/90 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_15px_35px_rgba(0,0,0,0.6)] max-w-full overflow-x-auto landscape:overflow-x-visible landscape:max-h-[88vh] landscape:overflow-y-auto hide-scrollbar touch-pan-x select-none my-auto pointer-events-auto">
             {/* UI Toggle Button - Always Visible and Clickable */}
             {showUiToggle && (
               <ToolButton 
@@ -297,6 +298,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           <motion.div
             drag
             dragMomentum={false}
+            dragConstraints={dragBoundsRef}
+            dragElastic={0.1}
             initial={{ opacity: 0, scale: 0.9, y: 20, x: '-50%' }}
             animate={{ opacity: 1, scale: 1, y: 0, x: '-50%' }}
             exit={{ opacity: 0, scale: 0.9, y: 20, x: '-50%' }}
@@ -382,6 +385,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
             <motion.div
               drag
               dragMomentum={false}
+              dragConstraints={dragBoundsRef}
+              dragElastic={0.1}
               initial={{ opacity: 0, scale: 0.9, y: 20, x: '-50%' }}
               animate={{ opacity: 1, scale: 1, y: 0, x: '-50%' }}
               exit={{ opacity: 0, scale: 0.9, y: 20, x: '-50%' }}
@@ -556,26 +561,37 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
                               {ref.locked ? <Lock size={12} /> : <Unlock size={12} />} 
                               {ref.locked ? "Bloqueada" : "Livre"}
                             </button>
-                            <div className="flex gap-1">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setReferenceImages(prev => prev.map(r => r.id === ref.id ? { ...r, flipX: !r.flipX } : r));
-                                }}
-                                className="flex-1 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white flex items-center justify-center border border-white/10"
-                              >
-                                <FlipHorizontal size={12} />
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setReferenceImages(prev => prev.map(r => r.id === ref.id ? { ...r, flipY: !r.flipY } : r));
-                                }}
-                                className="flex-1 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white flex items-center justify-center border border-white/10"
-                              >
-                                <FlipVertical size={12} />
-                              </button>
-                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setReferenceImages(prev => prev.map(r => r.id === ref.id ? { ...r, aboveCanvas: !r.aboveCanvas } : r));
+                              }}
+                              className={`py-1.5 px-1 rounded-lg flex items-center justify-center gap-1 text-[8px] font-black uppercase transition-all border ${ref.aboveCanvas ? 'bg-[var(--accent-color)] text-white border-[var(--accent-color)] shadow-md' : 'bg-white/5 text-gray-400 border-white/5 hover:text-white'}`}
+                              title="Coloca a referência por cima da folha para desenhar por cima (Modo Traçar)"
+                            >
+                              <ImageIcon size={12} />
+                              {ref.aboveCanvas ? "Por Cima (Traçar)" : "Atrás da Folha"}
+                            </button>
+                          </div>
+                          <div className="flex gap-1">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setReferenceImages(prev => prev.map(r => r.id === ref.id ? { ...r, flipX: !r.flipX } : r));
+                              }}
+                              className="flex-1 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white flex items-center justify-center border border-white/10"
+                            >
+                              <FlipHorizontal size={12} />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setReferenceImages(prev => prev.map(r => r.id === ref.id ? { ...r, flipY: !r.flipY } : r));
+                              }}
+                              className="flex-1 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white flex items-center justify-center border border-white/10"
+                            >
+                              <FlipVertical size={12} />
+                            </button>
                           </div>
 
                           <div className="space-y-1.5">
@@ -615,6 +631,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           <motion.div
             drag
             dragMomentum={false}
+            dragConstraints={dragBoundsRef}
+            dragElastic={0.1}
             initial={{ opacity: 0, scale: 0.9, y: 20, x: '-50%' }}
             animate={{ opacity: 1, scale: 1, y: 0, x: '-50%' }}
             exit={{ opacity: 0, scale: 0.9, y: 20, x: '-50%' }}

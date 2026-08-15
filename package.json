@@ -1,16 +1,35 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.22.0",
+  "version": "1.23.0",
+  "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "electron:dev": "electron .",
+    "dist:win": "npm run build && electron-builder --win portable",
     "download": "node Ferramentas/interno/download_server.cjs",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
     "fix": "node fix_encoding.js"
+  },
+  "build": {
+    "appId": "com.dragonart.wyrmpixel",
+    "productName": "WyrmPIXEL Studio",
+    "directories": {
+      "output": "release_desktop"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "public/favicon.ico"
+    }
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.0.0",
@@ -48,6 +67,8 @@
     "@types/gif.js": "^0.2.5",
     "@types/node": "^22.14.0",
     "autoprefixer": "^10.4.21",
+    "electron": "^43.2.0",
+    "electron-builder": "^26.15.3",
     "javascript-obfuscator": "^5.4.2",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",

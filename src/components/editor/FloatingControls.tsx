@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Merge, ChevronDown, Sun, Moon, X, ZoomIn, Maximize, ZoomOut, Sparkles, Wand2, Zap, Hand, Trash2, Eye, EyeOff, Video } from 'lucide-react';
+import { Merge, ChevronDown, Sun, Moon, X, ZoomIn, Maximize, ZoomOut, Sparkles, Wand2, Zap, Hand, Trash2, Eye, EyeOff, Video, Grid } from 'lucide-react';
 import { sound } from '../../sound';
 import { useTooltip } from '../../contexts/TooltipContext';
 
@@ -30,6 +30,8 @@ interface FloatingControlsProps {
   setShowDeletedHistory: (show: boolean) => void;
   onToggleTimelapse: () => void;
   isRecordingProcess?: boolean;
+  seamlessMode?: boolean;
+  setSeamlessMode?: (val: boolean | ((prev: boolean) => boolean)) => void;
 }
 
 export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
@@ -57,7 +59,9 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
   trashLongPressTimer,
   setShowDeletedHistory,
   onToggleTimelapse,
-  isRecordingProcess
+  isRecordingProcess,
+  seamlessMode,
+  setSeamlessMode
 }) => {
   const { show: showTooltip, hide: hideTooltip } = useTooltip();
   const isSymmetryActive = symmetryX || symmetryY || symmetryDiag1 || symmetryDiag2;
@@ -84,21 +88,25 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
     hideTooltip();
   };
 
+  const constraintRef = React.useRef(typeof document !== 'undefined' ? document.body : null);
+
   return (
     <>
       {/* Draggable Floating Controls */}
       <motion.div 
         drag
         dragMomentum={false}
+        dragConstraints={constraintRef}
+        dragElastic={0.1}
         initial={{ x: 0, y: 0 }}
-        className={`fixed right-3 top-1/2 -translate-y-1/2 z-[60] flex flex-col items-center gap-2 transition-opacity duration-300 ${!uiVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+        className={`fixed right-3 top-24 z-[60] flex flex-col items-center gap-2 p-1.5 bg-[#121218]/95 backdrop-blur-2xl rounded-3xl border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.8)] transition-opacity duration-300 ${!uiVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         style={{ cursor: 'grab' }}
         whileDrag={{ cursor: 'grabbing', scale: 1.05, opacity: 0.9 }}
       >
         {/* Toggle Button (Eye) */}
         <button 
           onClick={() => { sound.playClick(); setIsCollapsed(!isCollapsed); }}
-          className="w-11 h-11 bg-[var(--bg-panel)]/90 backdrop-blur-2xl border border-[var(--border-strong)] rounded-full flex items-center justify-center text-gray-300 hover:text-white shadow-xl hover:scale-110 active:scale-95 transition-all"
+          className="w-11 h-11 bg-[#181824]/80 backdrop-blur-md border border-white/15 rounded-full flex items-center justify-center text-gray-300 hover:text-white shadow-[0_4px_16px_rgba(0,0,0,0.4)] hover:scale-110 active:scale-95 transition-all"
         >
           {isCollapsed ? <EyeOff size={22} /> : <Eye size={22} />}
         </button>
@@ -109,10 +117,10 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
               initial={{ opacity: 0, scale: 0.8, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.8, y: -20 }}
-              className="flex flex-col items-center gap-3"
+              className="flex flex-col items-center gap-2"
             >
               {/* FX Group: Symmetry */}
-              <div className="flex flex-col items-center gap-2 bg-[var(--bg-panel)]/90 backdrop-blur-2xl p-2 rounded-[2rem] border border-[var(--border-strong)] shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+              <div className="flex flex-col items-center gap-2 p-1">
           {/* Symmetry Control (SPL) */}
           <div 
             className="relative"
@@ -197,10 +205,24 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
         </div>
 
               {/* Expanded Tools Group (Zoom + Move + Trash) */}
-              <div className="bg-[var(--bg-panel)]/80 backdrop-blur-xl border border-[var(--border-strong)] rounded-[2rem] p-2 flex flex-col gap-2 shadow-2xl scale-95 hover:scale-100 transition-all pointer-events-auto">
+              <div className="flex flex-col gap-2 p-1 pointer-events-auto">
+                {setSeamlessMode && (
+                  <button 
+                    onClick={() => { sound.playClick(); setSeamlessMode(prev => !prev); }} 
+                    className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 relative ${
+                      seamlessMode 
+                        ? 'bg-[var(--accent-color)] text-white shadow-[0_0_20px_var(--accent-color)] border-2 border-white/40' 
+                        : 'bg-[#181824]/80 backdrop-blur-md text-gray-400 hover:text-white border border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.4)]'
+                    }`}
+                    title="Modo Textura Contínua (Tilemap 3x3)"
+                  >
+                    <Grid size={18} />
+                    {seamlessMode && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white animate-pulse" />}
+                  </button>
+                )}
                 <button 
                   onClick={() => { sound.playClick(); onToggleTimelapse(); }} 
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 relative ${isRecordingProcess ? 'bg-red-500/20 text-red-500 shadow-lg shadow-red-500/30 border border-red-500/50' : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'}`}
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 relative ${isRecordingProcess ? 'bg-red-500/20 text-red-500 shadow-lg shadow-red-500/30 border border-red-500/50' : 'bg-[#181824]/80 backdrop-blur-md text-gray-400 hover:text-white border border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.4)]'}`}
                   title="Timelapse / Gravar Processo"
                 >
                   <Video size={18} />
@@ -208,24 +230,21 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
                     <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
                   )}
                 </button>
-                <div className="w-8 h-[1px] bg-white/10 mx-auto" />
                 <button 
                   onClick={() => { sound.playClick(); selectTool('hand'); }} 
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-90 ${currentTool === 'hand' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30' : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'}`}
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 ${currentTool === 'hand' ? 'bg-gradient-to-tr from-[var(--accent-color)] to-indigo-500 text-white shadow-[0_0_20px_rgba(99,102,241,0.6)] border-2 border-white/30' : 'bg-[#181824]/80 backdrop-blur-md text-gray-400 hover:text-white border border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.4)]'}`}
                 >
                   <Hand size={18} />
                 </button>
-                <div className="w-8 h-[1px] bg-white/10 mx-auto" />
-                <button onClick={() => { sound.playClick(); handleZoomIn(); }} className="w-10 h-10 bg-white/5 hover:bg-[var(--accent-color)]/20 text-gray-400 hover:text-white rounded-xl flex items-center justify-center transition-all active:scale-90">
+                <button onClick={() => { sound.playClick(); handleZoomIn(); }} className="w-10 h-10 bg-[#181824]/80 backdrop-blur-md hover:bg-[#222232] text-gray-400 hover:text-white border border-white/15 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
                   <ZoomIn size={18} />
                 </button>
-                <button onClick={() => { sound.playClick(); handleResetView(); }} className="w-10 h-10 bg-white/5 hover:bg-[var(--accent-color)]/20 text-gray-400 hover:text-white rounded-xl flex items-center justify-center transition-all active:scale-90">
+                <button onClick={() => { sound.playClick(); handleResetView(); }} className="w-10 h-10 bg-[#181824]/80 backdrop-blur-md hover:bg-[#222232] text-gray-400 hover:text-white border border-white/15 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
                   <Maximize size={18} />
                 </button>
-                <button onClick={() => { sound.playClick(); handleZoomOut(); }} className="w-10 h-10 bg-white/5 hover:bg-[var(--accent-color)]/20 text-gray-400 hover:text-white rounded-xl flex items-center justify-center transition-all active:scale-90">
+                <button onClick={() => { sound.playClick(); handleZoomOut(); }} className="w-10 h-10 bg-[#181824]/80 backdrop-blur-md hover:bg-[#222232] text-gray-400 hover:text-white border border-white/15 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 shadow-[0_4px_16px_rgba(0,0,0,0.4)]">
                   <ZoomOut size={18} />
                 </button>
-                <div className="w-8 h-[1px] bg-white/10 mx-auto" />
                 <button 
                   onClick={() => { 
                     sound.playErase();
@@ -242,7 +261,7 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
                   }} 
                   onPointerUp={() => { if (trashLongPressTimer.current) { clearTimeout(trashLongPressTimer.current); trashLongPressTimer.current = null; } }} 
                   onPointerMove={() => { if (trashLongPressTimer.current) { clearTimeout(trashLongPressTimer.current); trashLongPressTimer.current = null; } }} 
-                  className="w-10 h-10 bg-red-500/10 hover:bg-red-500/30 text-red-400 hover:text-red-300 border border-red-500/20 rounded-xl flex items-center justify-center transition-all active:scale-90"
+                  className="w-10 h-10 bg-[#181824]/80 backdrop-blur-md hover:bg-red-500/30 text-red-400 hover:text-red-300 border border-red-500/20 rounded-2xl flex items-center justify-center transition-all duration-300 active:scale-90 hover:scale-110 hover:-translate-y-1 shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
                 >
                   <Trash2 size={18} />
                 </button>

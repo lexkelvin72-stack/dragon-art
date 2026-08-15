@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>ExoTracker AR Pro — Rastreamento Corporal & Exoesqueleto para Sparring</title>
+  
+  <!-- MediaPipe Pose & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+  <!-- Modern Typography -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: #030712;
+      color: #f9fafb;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #app-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+
+    /* Video visível de fundo ou processado no Canvas */
+    #input-video {
+      display: none;
+    }
+
+    /* Canvas principal de renderização AR */
+    #ar-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* Overlay HUD */
+    .hud-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    /* Cabeçalho do HUD */
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .title-badge {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+      backdrop-filter: blur(12px);
+      padding: 12px 20px;
+      border-radius: 14px;
+    }
+
+    .title-badge h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #38bdf8;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-badge h1::before {
+      content: '';
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background-color: #38bdf8;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #38bdf8;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .title-badge span {
+      font-size: 10px;
+      color: #94a3b8;
+      display: block;
+      margin-top: 4px;
+      letter-spacing: 1px;
+    }
+
+    .metrics-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      padding: 12px 18px;
+      border-radius: 14px;
+      display: flex;
+      gap: 20px;
+    }
+
+    .metric-item {
+      text-align: right;
+    }
+
+    .metric-label {
+      font-size: 9px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .metric-value {
+      font-family: 'Orbitron', monospace;
+      font-size: 16px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+
+    /* Status de Validação e Avisos */
+    .validation-alert {
+      position: absolute;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(239, 68, 68, 0.9);
+      border: 1px solid #f87171;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+      color: #fff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 12px 28px;
+      border-radius: 50px;
+      backdrop-filter: blur(8px);
+      transition: all 0.3s ease;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .validation-alert.success {
+      background: rgba(34, 197, 94, 0.85);
+      border-color: #4ade80;
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
+    }
+
+    .validation-alert.hidden {
+      opacity: 0;
+      transform: translate(-50%, -20px);
+      pointer-events: none;
+    }
+
+    /* Painel de Controles Inferior */
+    .hud-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      pointer-events: auto;
+    }
+
+    .duration-selector {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      backdrop-filter: blur(16px);
+      padding: 8px;
+      border-radius: 999px;
+      display: flex;
+      gap: 8px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    .btn-time {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-time:hover {
+      color: #fff;
+    }
+
+    .btn-time.active {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #fff;
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+    }
+
+    .control-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-hud {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-hud:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .btn-hud:active {
+      transform: scale(0.96);
+    }
+
+    .btn-action {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      border: none;
+      color: #fff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      padding: 12px 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.4);
+      transition: all 0.2s ease;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-action:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 30px rgba(34, 197, 94, 0.6);
+    }
+
+    /* Big Countdowns & Modals */
+    .big-countdown {
+      position: absolute;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.6);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      pointer-events: auto;
+      transition: opacity 0.4s ease;
+    }
+
+    .big-countdown.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .countdown-num {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 120px;
+      font-weight: 900;
+      color: #38bdf8;
+      text-shadow: 0 0 50px rgba(56, 189, 248, 0.8);
+      animation: countPop 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) infinite;
+    }
+
+    @keyframes countPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      50% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .countdown-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 16px;
+      letter-spacing: 4px;
+      color: #94a3b8;
+      margin-top: 10px;
+      font-weight: 700;
+    }
+
+    /* Modal de Resultados Finais */
+    .result-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.85);
+      backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 20px;
+      transition: opacity 0.4s ease;
+    }
+
+    .result-modal.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .result-card {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      box-shadow: 0 0 50px rgba(56, 189, 248, 0.2);
+      border-radius: 28px;
+      padding: 36px 40px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .result-card h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 22px;
+      color: #38bdf8;
+      margin-bottom: 24px;
+      letter-spacing: 2px;
+    }
+
+    .stats-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 30px;
+    }
+
+    .stat-row {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .stat-val {
+      font-family: 'Orbitron', monospace;
+      font-size: 20px;
+      font-weight: 800;
+      color: #4ade80;
+    }
+
+    .stat-val.warning {
+      color: #f43f5e;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="app-container">
+    <video id="input-video" playsinline></video>
+    <canvas id="ar-canvas"></canvas>
+
+    <!-- Overlay HUD -->
+    <div class="hud-overlay">
+      <div class="hud-header">
+        <div class="title-badge">
+          <h1>EXO-TRACKER AR PRO</h1>
+          <span>RASTREAMENTO CORPORAL PARA SPARRING DE ALTA PRECISÃO</span>
+        </div>
+
+        <div class="metrics-card">
+          <div class="metric-item">
+            <div class="metric-label">TEMPO</div>
+            <div class="metric-value" id="timer-display" style="color: #38bdf8;">01:00</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">FPS</div>
+            <div class="metric-value" id="fps-counter">60</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">CONFIANÇA</div>
+            <div class="metric-value" id="confidence-val">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alerta de Enquadramento -->
+      <div id="validation-alert" class="validation-alert">
+        <span>AGUARDANDO DETECÇÃO DA CÂMERA...</span>
+      </div>
+
+      <!-- Footer Controles -->
+      <div class="hud-footer">
+        <div id="setup-controls" class="duration-selector">
+          <button class="btn-time active" data-time="60">1 MIN</button>
+          <button class="btn-time" data-time="120">2 MIN</button>
+          <button class="btn-time" data-time="240">4 MIN</button>
+          <button class="btn-action" id="btn-start">⚡ INICIAR SPARRING</button>
+        </div>
+
+        <div class="control-group">
+          <button class="btn-hud" id="btn-toggle-mesh">
+            👁️ EXIBIR / OCULTAR EXOESQUELETO
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contagem Regressiva de Preparação (10 Segundos) -->
+    <div id="prep-modal" class="big-countdown hidden">
+      <div class="countdown-num" id="prep-counter">10</div>
+      <div class="countdown-label">PREPARE-SE PARA O SPARRING</div>
+    </div>
+
+    <!-- Modal de Relatório Final de Sparring -->
+    <div id="result-modal" class="result-modal hidden">
+      <div class="result-card">
+        <h2>RELATÓRIO DO SPARRING</h2>
+        
+        <div class="stats-grid">
+          <div class="stat-row">
+            <span class="stat-label">Tempo Total Treinado</span>
+            <span class="stat-val" id="res-total-time">01:00</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Vezes que Parou</span>
+            <span class="stat-val warning" id="res-stop-count">0 vezes</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Tempo Total Parado</span>
+            <span class="stat-val warning" id="res-stop-time">0 seg</span>
+          </div>
+        </div>
+
+        <button class="btn-action" id="btn-restart" style="width: 100%;">🔄 NOVO SPARRING</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * MÓDULO 1: FILTRO ANTI-TREMOR ONE EURO FILTER (1€ Filter)
+     */
+    class OneEuroFilter {
+      constructor(minCutoff = 1.0, beta = 0.007, dCutoff = 1.0) {
+        this.minCutoff = minCutoff;
+        this.beta = beta;
+        this.dCutoff = dCutoff;
+        this.xPrev = null;
+        this.dxPrev = null;
+        this.tPrev = null;
+      }
+
+      alpha(cutoff, dt) {
+        const tau = 1.0 / (2 * Math.PI * cutoff);
+        return 1.0 / (1.0 + tau / dt);
+      }
+
+      filter(val, timestamp) {
+        if (this.tPrev === null) {
+          this.xPrev = val;
+          this.dxPrev = 0;
+          this.tPrev = timestamp;
+          return val;
+        }
+
+        const dt = Math.max((timestamp - this.tPrev) / 1000.0, 0.001);
+        this.tPrev = timestamp;
+
+        const dx = (val - this.xPrev) / dt;
+        const edx = this.alpha(this.dCutoff, dt) * dx + (1 - this.alpha(this.dCutoff, dt)) * this.dxPrev;
+        this.dxPrev = edx;
+
+        const cutoff = this.minCutoff + this.beta * Math.abs(edx);
+        const a = this.alpha(cutoff, dt);
+
+        const xFiltered = a * val + (1 - a) * this.xPrev;
+        this.xPrev = xFiltered;
+
+        return xFiltered;
+      }
+    }
+
+    class PoseLandmarkFilter {
+      constructor(numLandmarks = 33) {
+        this.filtersX = Array.from({ length: numLandmarks }, () => new OneEuroFilter(0.8, 0.015, 1.0));
+        this.filtersY = Array.from({ length: numLandmarks }, () => new OneEuroFilter(0.8, 0.015, 1.0));
+        this.filtersZ = Array.from({ length: numLandmarks }, () => new OneEuroFilter(0.8, 0.015, 1.0));
+      }
+
+      filter(landmarks, timestamp) {
+        if (!landmarks) return null;
+        const filtered = [];
+        for (let i = 0; i < landmarks.length; i++) {
+          const lm = landmarks[i];
+          filtered.push({
+            x: this.filtersX[i].filter(lm.x, timestamp),
+            y: this.filtersY[i].filter(lm.y, timestamp),
+            z: this.filtersZ[i].filter(lm.z || 0, timestamp),
+            visibility: lm.visibility !== undefined ? lm.visibility : 1.0
+          });
+        }
+        return filtered;
+      }
+    }
+
+    /**
+     * MÓDULO 2: RENDERIZADOR DO EXOESQUELETO E DA IMAGEM DA CÂMERA
+     */
+    class ExoskeletonRenderer {
+      constructor(canvas, videoEl) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.videoEl = videoEl;
+        this.showMesh = true;
+        this.scanAngle = 0;
+      }
+
+      resize(width, height) {
+        this.canvas.width = width;
+        this.canvas.height = height;
+      }
+
+      clear() {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      }
+
+      // Desenhar o feed de vídeo da câmera espelhado no Canvas de fundo
+      drawCameraFrame() {
+        if (!this.videoEl || this.videoEl.readyState < 2) return;
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+
+        ctx.save();
+        // Espelhamento estilo Selfie (Frontal)
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(this.videoEl, 0, 0, w, h);
+        ctx.restore();
+      }
+
+      // Efeito Scanner 360° em tempo real sobre o corpo da pessoa na câmera
+      drawBodyScan(landmarks) {
+        if (!landmarks) return;
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+
+        this.scanAngle += 0.05;
+
+        // Bounding Box do corpo em coordenadas espelhadas
+        let minX = 1, maxX = 0, minY = 1, maxY = 0;
+        landmarks.forEach(lm => {
+          // Espelhar X para combinar com a imagem da câmera
+          const lx = 1 - lm.x;
+          if (lx < minX) minX = lx;
+          if (lx > maxX) maxX = lx;
+          if (lm.y < minY) minY = lm.y;
+          if (lm.y > maxY) maxY = lm.y;
+        });
+
+        const cx = ((minX + maxX) / 2) * w;
+        const cy = ((minY + maxY) / 2) * h;
+        const radiusX = ((maxX - minX) / 2) * w * 1.3;
+        const radiusY = ((maxY - minY) / 2) * h * 1.1;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Anéis Neon 360° girando em volta da pessoa
+        for (let i = 0; i < 3; i++) {
+          const offset = i * (Math.PI / 3);
+          const currentY = Math.sin(this.scanAngle + offset) * radiusY * 0.8;
+          const currentRadius = radiusX * Math.cos((currentY / radiusY) * (Math.PI / 2));
+
+          ctx.save();
+          ctx.translate(0, currentY);
+          ctx.scale(1, 0.35);
+
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 18;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(20, currentRadius), 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // Desenhar Membro Mecânico do Exoesqueleto
+      drawCyberLimb(p1, p2, colorHex = '#38bdf8', thickness = 14) {
+        if (!p1 || !p2) return;
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+
+        // X invertido (1 - x) devido ao espelhamento da câmera selfie
+        const x1 = (1 - p1.x) * w;
+        const y1 = p1.y * h;
+        const x2 = (1 - p2.x) * w;
+        const y2 = p2.y * h;
+
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 5) return;
+
+        const angle = Math.atan2(dy, dx);
+
+        ctx.save();
+        ctx.translate(x1, y1);
+        ctx.rotate(angle);
+
+        // Glow Exterior Neon
+        ctx.shadowColor = colorHex;
+        ctx.shadowBlur = 15;
+        ctx.strokeStyle = colorHex;
+        ctx.lineWidth = thickness;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(dist, 0);
+        ctx.stroke();
+
+        // Núcleo Hidráulico Interno (Branco)
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = thickness * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(dist, 0);
+        ctx.stroke();
+
+        // Placa de Armadura Central
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = colorHex;
+        ctx.lineWidth = 2;
+
+        const mid = dist * 0.5;
+        const plateW = dist * 0.4;
+        const plateH = thickness * 0.9;
+
+        ctx.beginPath();
+        ctx.rect(mid - plateW / 2, -plateH / 2, plateW, plateH);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Desenhar Junta de Articulação Esférica com Reator
+      drawCyberJoint(p, radius = 12, colorHex = '#38bdf8') {
+        if (!p) return;
+        const ctx = this.ctx;
+        const x = (1 - p.x) * this.canvas.width;
+        const y = p.y * this.canvas.height;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        ctx.shadowColor = colorHex;
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = colorHex;
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      renderExoskeleton(landmarks) {
+        if (!landmarks || !this.showMesh) return;
+
+        const lS = landmarks[11], rS = landmarks[12];
+        const lE = landmarks[13], rE = landmarks[14];
+        const lW = landmarks[15], rW = landmarks[16];
+        const lH = landmarks[23], rH = landmarks[24];
+        const lK = landmarks[25], rK = landmarks[26];
+        const lA = landmarks[27], rA = landmarks[28];
+        const lF = landmarks[31], rF = landmarks[32];
+        const headNode = landmarks[0];
+
+        const chestCenter = { x: (lS.x + rS.x) / 2, y: (lS.y + rS.y) / 2 };
+        const hipCenter = { x: (lH.x + rH.x) / 2, y: (lH.y + rH.y) / 2 };
+
+        // Exoesqueleto Futurista
+        this.drawCyberLimb(headNode, chestCenter, '#38bdf8', 16);
+        this.drawCyberLimb(chestCenter, hipCenter, '#818cf8', 22);
+
+        this.drawCyberLimb(lS, rS, '#38bdf8', 18);
+        this.drawCyberLimb(lH, rH, '#818cf8', 18);
+
+        this.drawCyberLimb(lS, lE, '#38bdf8', 14);
+        this.drawCyberLimb(lE, lW, '#38bdf8', 12);
+        this.drawCyberLimb(rS, rE, '#38bdf8', 14);
+        this.drawCyberLimb(rE, rW, '#38bdf8', 12);
+
+        this.drawCyberLimb(lH, lK, '#38bdf8', 16);
+        this.drawCyberLimb(lK, lA, '#38bdf8', 14);
+        this.drawCyberLimb(lA, lF, '#38bdf8', 10);
+        this.drawCyberLimb(rH, rK, '#38bdf8', 16);
+        this.drawCyberLimb(rK, rA, '#38bdf8', 14);
+        this.drawCyberLimb(rA, rF, '#38bdf8', 10);
+
+        // Articulações
+        [headNode, lS, rS, lE, rE, lW, rW, lH, rH, lK, rK, lA, rA, lF, rF].forEach(j => {
+          if (j) this.drawCyberJoint(j, 10, j.visibility < 0.6 ? '#f43f5e' : '#38bdf8');
+        });
+
+        // Arc Reactor no Peito
+        this.drawCyberJoint(chestCenter, 18, '#38bdf8');
+      }
+    }
+
+    /**
+     * MÓDULO 3: GERENCIADOR DA APLICAÇÃO
+     */
+    class ExoTrackerApp {
+      constructor() {
+        this.videoEl = document.getElementById('input-video');
+        this.canvasEl = document.getElementById('ar-canvas');
+        this.fpsCounterEl = document.getElementById('fps-counter');
+        this.confidenceEl = document.getElementById('confidence-val');
+        this.validationAlertEl = document.getElementById('validation-alert');
+        this.timerDisplayEl = document.getElementById('timer-display');
+
+        this.prepModalEl = document.getElementById('prep-modal');
+        this.prepCounterEl = document.getElementById('prep-counter');
+        this.resultModalEl = document.getElementById('result-modal');
+
+        this.renderer = new ExoskeletonRenderer(this.canvasEl, this.videoEl);
+        this.filter = new PoseLandmarkFilter(33);
+
+        this.state = 'scanning'; // 'scanning' -> 'preparing' -> 'sparring' -> 'finished'
+        this.selectedDuration = 60;
+        this.remainingSeconds = 60;
+
+        this.isStopped = false;
+        this.stopCount = 0;
+        this.totalStopTime = 0;
+        this.lastLandmarks = null;
+
+        this.frameCount = 0;
+        this.lastFpsTime = performance.now();
+
+        this.init();
+      }
+
+      async init() {
+        this.renderer.resize(window.innerWidth, window.innerHeight);
+        window.addEventListener('resize', () => this.renderer.resize(window.innerWidth, window.innerHeight));
+
+        // Eventos dos botões
+        document.querySelectorAll('.btn-time').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.btn-time').forEach(b => b.classList.remove('active'));
+            e.target.classList.add('active');
+            this.selectedDuration = parseInt(e.target.getAttribute('data-time'));
+            this.updateTimerDisplay(this.selectedDuration);
+          });
+        });
+
+        document.getElementById('btn-start').addEventListener('click', () => this.startPreparation());
+        document.getElementById('btn-restart').addEventListener('click', () => this.resetToSetup());
+        document.getElementById('btn-toggle-mesh').addEventListener('click', () => {
+          this.renderer.showMesh = !this.renderer.showMesh;
+        });
+
+        // Inicializar MediaPipe Pose
+        this.pose = new Pose({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+        });
+
+        this.pose.setOptions({
+          modelComplexity: 1,
+          smoothLandmarks: true,
+          minDetectionConfidence: 0.65,
+          minTrackingConfidence: 0.65
+        });
+
+        this.pose.onResults((res) => this.onResults(res));
+
+        this.camera = new Camera(this.videoEl, {
+          onFrame: async () => await this.pose.send({ image: this.videoEl }),
+          width: 1280,
+          height: 720
+        });
+
+        await this.camera.start();
+      }
+
+      updateTimerDisplay(seconds) {
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const s = (seconds % 60).toString().padStart(2, '0');
+        this.timerDisplayEl.innerText = `${m}:${s}`;
+      }
+
+      startPreparation() {
+        this.state = 'preparing';
+        document.getElementById('setup-controls').style.display = 'none';
+        this.prepModalEl.classList.remove('hidden');
+
+        let count = 10;
+        this.prepCounterEl.innerText = count;
+
+        const prepInterval = setInterval(() => {
+          count--;
+          if (count > 0) {
+            this.prepCounterEl.innerText = count;
+          } else {
+            clearInterval(prepInterval);
+            this.prepModalEl.classList.add('hidden');
+            this.startSparring();
+          }
+        }, 1000);
+      }
+
+      startSparring() {
+        this.state = 'sparring';
+        this.remainingSeconds = this.selectedDuration;
+        this.stopCount = 0;
+        this.totalStopTime = 0;
+        this.isStopped = false;
+
+        this.sparringInterval = setInterval(() => {
+          this.remainingSeconds--;
+          this.updateTimerDisplay(this.remainingSeconds);
+
+          if (this.isStopped) {
+            this.totalStopTime++;
+          }
+
+          if (this.remainingSeconds <= 0) {
+            this.finishSparring();
+          }
+        }, 1000);
+      }
+
+      finishSparring() {
+        clearInterval(this.sparringInterval);
+        this.state = 'finished';
+
+        const totalM = Math.floor(this.selectedDuration / 60).toString().padStart(2, '0');
+        const totalS = (this.selectedDuration % 60).toString().padStart(2, '0');
+        
+        document.getElementById('res-total-time').innerText = `${totalM}:${totalS}`;
+        document.getElementById('res-stop-count').innerText = `${this.stopCount} vezes`;
+        document.getElementById('res-stop-time').innerText = `${this.totalStopTime} segundos`;
+
+        this.resultModalEl.classList.remove('hidden');
+      }
+
+      resetToSetup() {
+        this.resultModalEl.classList.add('hidden');
+        document.getElementById('setup-controls').style.display = 'flex';
+        this.state = 'scanning';
+        this.updateTimerDisplay(this.selectedDuration);
+      }
+
+      checkMovementStagnation(landmarks) {
+        if (this.state !== 'sparring' || !this.lastLandmarks) return;
+
+        const keyIndices = [15, 16, 27, 28]; // Punhos e Tornozelos
+        let totalMovement = 0;
+
+        keyIndices.forEach(idx => {
+          if (landmarks[idx] && this.lastLandmarks[idx]) {
+            totalMovement += Math.hypot(
+              landmarks[idx].x - this.lastLandmarks[idx].x,
+              landmarks[idx].y - this.lastLandmarks[idx].y
+            );
+          }
+        });
+
+        if (totalMovement < 0.008) {
+          if (!this.isStopped) {
+            this.isStopped = true;
+            this.stopCount++;
+            this.validationAlertEl.className = "validation-alert";
+            this.validationAlertEl.innerHTML = "<span>⚠️ MOVIMENTE-SE! PARADO DEMAIS</span>";
+          }
+        } else {
+          if (this.isStopped) {
+            this.isStopped = false;
+            this.validationAlertEl.className = "validation-alert success";
+            this.validationAlertEl.innerHTML = "<span>🔥 EM MOVIMENTO! MANTENHA O RITMO</span>";
+          }
+        }
+      }
+
+      onResults(results) {
+        const timestamp = performance.now();
+
+        // FPS Calculation
+        this.frameCount++;
+        if (timestamp - this.lastFpsTime >= 1000) {
+          this.fpsCounterEl.innerText = this.frameCount;
+          this.frameCount = 0;
+          this.lastFpsTime = timestamp;
+        }
+
+        // 1. RENDERIZAR O FEED DA CÂMERA DE FUNDO (MOSTRA A PESSOA NO VÍDEO)
+        this.renderer.clear();
+        this.renderer.drawCameraFrame();
+
+        const raw = results.poseLandmarks;
+
+        if (!raw || raw.length === 0) {
+          this.validationAlertEl.className = "validation-alert";
+          this.validationAlertEl.innerHTML = "<span>👤 ENQUADRE SEU CORPO NA CÂMERA</span>";
+          this.confidenceEl.innerText = "0%";
+          return;
+        }
+
+        // 2. Aplicar filtro One Euro
+        const landmarks = this.filter.filter(raw, timestamp);
+
+        // Confiança Média
+        let avgVis = 0;
+        landmarks.forEach(lm => avgVis += (lm.visibility || 0));
+        this.confidenceEl.innerText = `${Math.round((avgVis / landmarks.length) * 100)}%`;
+
+        if (this.state === 'scanning') {
+          // Fase 1: Análise em Tempo Real (360 Body Scan)
+          this.renderer.drawBodyScan(landmarks);
+          this.validationAlertEl.className = "validation-alert success";
+          this.validationAlertEl.innerHTML = "<span>✅ ANÁLISE CORPORAL 360° EM TEMPO REAL</span>";
+        } else if (this.state === 'preparing' || this.state === 'sparring') {
+          // Fase 2 e 3: Exoesqueleto AR
+          this.renderer.renderExoskeleton(landmarks);
+          this.checkMovementStagnation(landmarks);
+        }
+
+        this.lastLandmarks = landmarks;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      new ExoTrackerApp();
+    });
+  </script>
+</body>
+</html>

@@ -33,16 +33,37 @@
   --accent-color: #6366f1; /* Professional Indigo */
   --accent-hover: #4f46e5;
   --ui-scale: 1;
+
+  /* Desktop Mode Theme */
+  --desktop-bg: #1a1a1f;
+  --desktop-panel: #252529;
+  --desktop-menu: #1e1e23;
+  --desktop-toolbar: #222227;
+  --desktop-border: #333338;
+  --desktop-active: #3B82F6;
+  --desktop-text: #ffffff;
+  --desktop-text-muted: #888888;
+  --desktop-hover: #2d2d33;
 }
 
 @media (max-width: 480px) and (orientation: portrait) {
   :root {
-    --ui-scale: 0.72;
+    --ui-scale: 0.78;
   }
 }
 @media (max-width: 380px) and (orientation: portrait) {
   :root {
-    --ui-scale: 0.65;
+    --ui-scale: 0.70;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --ui-scale: 0.68;
+  }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  :root {
+    --ui-scale: 0.60;
   }
 }
 
@@ -361,7 +382,7 @@ html[data-layout-mode="modern"] {
 }
 
 html[data-layout-mode="modern"] .pixel-icon-btn,
-html[data-layout-mode="modern"] button,
+html[data-layout-mode="modern"] button:not(.rounded-none),
 html[data-layout-mode="modern"] .top-bar,
 html[data-layout-mode="modern"] .bottom-bar {
   border-radius: 9999px !important; /* Arredondado moderno */
@@ -411,8 +432,18 @@ html[data-layout-mode="minimal"] button.active {
   transform: scale(1.05);
 }
 
+/* SVG & Image Quality Optimizations */
+svg {
+  image-rendering: auto;
+}
+
+img.high-quality, .bg-high-res {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+}
+
 /* =========================================================
-   EFEITOS E ANIMAÇÕES CINEMÁTICAS DOS TEMAS PRO
+   EFEITOS E ANIMAÇÕES CINEMÁTICAS DOS TEMAS PRO (HIGH DEFINITION)
    ========================================================= */
 
 @keyframes bgGradientPurpleEclipse {
@@ -422,9 +453,12 @@ html[data-layout-mode="minimal"] button.active {
 }
 
 body.theme-anim-purple-eclipse {
-  background: linear-gradient(-45deg, #07030c, #1a082b, #2b0b4a, #0b0514) !important;
-  background-size: 400% 400% !important;
+  background: radial-gradient(circle at 20% 20%, rgba(168, 85, 247, 0.15), transparent 40%),
+              radial-gradient(circle at 80% 80%, rgba(124, 58, 237, 0.15), transparent 40%),
+              linear-gradient(-45deg, #07030c, #1a082b, #2b0b4a, #0b0514) !important;
+  background-size: 100% 100%, 100% 100%, 400% 400% !important;
   animation: bgGradientPurpleEclipse 12s ease infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientAurora {
@@ -434,9 +468,12 @@ body.theme-anim-purple-eclipse {
 }
 
 body.theme-anim-aurora {
-  background: linear-gradient(125deg, #041214, #0b2e2b, #124d45, #081d22, #183b48) !important;
-  background-size: 300% 300% !important;
+  background: radial-gradient(circle at 50% 10%, rgba(45, 212, 191, 0.18), transparent 50%),
+              radial-gradient(circle at 80% 70%, rgba(20, 184, 166, 0.15), transparent 40%),
+              linear-gradient(125deg, #041214, #0b2e2b, #124d45, #081d22, #183b48) !important;
+  background-size: 100% 100%, 100% 100%, 300% 300% !important;
   animation: bgGradientAurora 10s ease-in-out infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientCyberPulse {
@@ -446,9 +483,12 @@ body.theme-anim-aurora {
 }
 
 body.theme-anim-cyber-pulse {
-  background: linear-gradient(135deg, #12031a, #35084a, #08294a, #260538) !important;
-  background-size: 350% 350% !important;
+  background: radial-gradient(circle at 70% 30%, rgba(0, 240, 255, 0.15), transparent 40%),
+              radial-gradient(circle at 20% 80%, rgba(244, 63, 94, 0.15), transparent 40%),
+              linear-gradient(135deg, #120418, #35084a, #08294a, #260538) !important;
+  background-size: 100% 100%, 100% 100%, 350% 350% !important;
   animation: bgGradientCyberPulse 9s ease infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientCosmicNebula {
@@ -458,9 +498,12 @@ body.theme-anim-cyber-pulse {
 }
 
 body.theme-anim-cosmic-nebula {
-  background: linear-gradient(180deg, #0a0818, #181238, #2a164c, #0a0818) !important;
-  background-size: 200% 200% !important;
+  background: radial-gradient(circle at 50% 50%, rgba(129, 140, 248, 0.18), transparent 60%),
+              radial-gradient(circle at 10% 90%, rgba(99, 102, 241, 0.12), transparent 40%),
+              linear-gradient(180deg, #0a0818, #181238, #2a164c, #0a0818) !important;
+  background-size: 100% 100%, 100% 100%, 200% 200% !important;
   animation: bgGradientCosmicNebula 14s ease-in-out infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientDragonFire {
@@ -470,9 +513,12 @@ body.theme-anim-cosmic-nebula {
 }
 
 body.theme-anim-dragon-fire {
-  background: linear-gradient(-45deg, #170404, #360808, #570c0c, #260505) !important;
-  background-size: 300% 300% !important;
+  background: radial-gradient(circle at 30% 70%, rgba(239, 68, 68, 0.2), transparent 45%),
+              radial-gradient(circle at 80% 20%, rgba(249, 115, 22, 0.15), transparent 40%),
+              linear-gradient(-45deg, #170404, #360808, #570c0c, #260505) !important;
+  background-size: 100% 100%, 100% 100%, 300% 300% !important;
   animation: bgGradientDragonFire 10s ease infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientOceanAbyss {
@@ -482,9 +528,12 @@ body.theme-anim-dragon-fire {
 }
 
 body.theme-anim-ocean-abyss {
-  background: linear-gradient(135deg, #030e16, #092336, #0e3b5c, #051624) !important;
-  background-size: 300% 300% !important;
+  background: radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.18), transparent 50%),
+              radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.12), transparent 40%),
+              linear-gradient(135deg, #030e16, #092336, #0e3b5c, #051624) !important;
+  background-size: 100% 100%, 100% 100%, 300% 300% !important;
   animation: bgGradientOceanAbyss 11s ease-in-out infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientRoyalGold {
@@ -494,9 +543,12 @@ body.theme-anim-ocean-abyss {
 }
 
 body.theme-anim-royal-gold {
-  background: linear-gradient(135deg, #140f03, #2b1f07, #45320a, #1a1404) !important;
-  background-size: 300% 300% !important;
+  background: radial-gradient(circle at 40% 30%, rgba(251, 191, 36, 0.18), transparent 45%),
+              radial-gradient(circle at 70% 80%, rgba(245, 158, 11, 0.15), transparent 40%),
+              linear-gradient(135deg, #140f03, #2b1f07, #45320a, #1a1404) !important;
+  background-size: 100% 100%, 100% 100%, 300% 300% !important;
   animation: bgGradientRoyalGold 12s ease infinite !important;
+  background-attachment: fixed !important;
 }
 
 @keyframes bgGradientMatrixFlow {
@@ -505,8 +557,19 @@ body.theme-anim-royal-gold {
 }
 
 body.theme-anim-matrix-flow {
-  background: linear-gradient(180deg, #021206, #062b0e, #0c4217, #021206) !important;
-  background-size: 100% 200% !important;
+  background: radial-gradient(circle at 50% 50%, rgba(34, 197, 94, 0.15), transparent 55%),
+              linear-gradient(180deg, #021206, #062b0e, #0c4217, #021206) !important;
+  background-size: 100% 100%, 100% 200% !important;
   animation: bgGradientMatrixFlow 8s linear infinite !important;
+  background-attachment: fixed !important;
+}
+
+/* Esconder scrollbar do carrossel da galeria */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
