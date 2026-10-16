@@ -58,12 +58,16 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   :root {
-    --ui-scale: 0.68;
+    --ui-scale: 0.65;
+  }
+  .landscape-safe-sidebar {
+    padding-top: max(env(safe-area-inset-top), 8px);
+    padding-bottom: max(env(safe-area-inset-bottom), 8px);
   }
 }
 @media (orientation: landscape) and (max-height: 400px) {
   :root {
-    --ui-scale: 0.60;
+    --ui-scale: 0.58;
   }
 }
 

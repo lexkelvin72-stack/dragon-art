@@ -7241,14 +7241,14 @@ export default function Editor({
               scale: 1,
             }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className={`absolute left-1/2 -translate-x-1/2 bottom-20 sm:bottom-24 landscape:bottom-3 landscape:left-1/2 landscape:-translate-x-1/2 bg-[var(--bg-panel)]/95 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl z-50 pointer-events-auto flex flex-col ${
+            className={`absolute left-1/2 -translate-x-1/2 bottom-20 sm:bottom-24 landscape:bottom-auto landscape:top-1/2 landscape:-translate-y-1/2 landscape:left-1/2 landscape:-translate-x-1/2 bg-[var(--bg-panel)]/95 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] z-50 pointer-events-auto flex flex-col transition-all duration-300 ${
               !uiVisible ? "opacity-20 pointer-events-none" : ""
             }`}
             style={{
               width: getPanelState(activePanel).w,
-              maxWidth: "96vw",
-              height: panelMinimized ? "50px" : getPanelState(activePanel).h,
-              maxHeight: "82vh",
+              maxWidth: "min(92vw, 460px)",
+              height: panelMinimized ? "46px" : getPanelState(activePanel).h,
+              maxHeight: "min(80vh, 520px)",
               touchAction: "none",
             }}
           >
