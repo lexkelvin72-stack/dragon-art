@@ -6237,7 +6237,9 @@ export default function Editor({
         currentColor={currentColor}
         savedUserColors={savedUserColors}
         currentShape={currentShape}
+        setCurrentShape={setCurrentShape}
         selectType={selectType}
+        setSelectType={setSelectType}
         clearCurrentLayer={clearCurrentLayer}
         isTrashLongPress={isTrashLongPress}
         trashLongPressTimer={trashLongPressTimer}
@@ -6798,11 +6800,30 @@ export default function Editor({
                   <Move size={14} />
                 </div>
 
+                {/* Botão Confirmar Texto (Verde ✓ no canto superior esquerdo) */}
                 <div
-                  className="absolute w-6 h-6 bg-red-500 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto shadow-lg border-2 border-white hover:bg-red-600"
+                  className="absolute w-7 h-7 bg-emerald-500 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto shadow-lg border-2 border-white hover:bg-emerald-400 active:scale-95 transition-transform"
                   style={{
-                    top: -12 / zoom,
-                    right: -12 / zoom,
+                    top: -14 / zoom,
+                    left: -14 / zoom,
+                    transform: `scale(${1 / zoom})`,
+                    transformOrigin: 'top left'
+                  }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    handleAddText();
+                  }}
+                  title="Confirmar Texto (Enter)"
+                >
+                  <Check size={16} color="white" strokeWidth={3} />
+                </div>
+
+                {/* Botão Cancelar/Excluir Texto (Vermelho ✕ no canto superior direito) */}
+                <div
+                  className="absolute w-7 h-7 bg-red-500 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto shadow-lg border-2 border-white hover:bg-red-600 active:scale-95 transition-transform"
+                  style={{
+                    top: -14 / zoom,
+                    right: -14 / zoom,
                     transform: `scale(${1 / zoom})`,
                     transformOrigin: 'top right'
                   }}
@@ -6813,15 +6834,17 @@ export default function Editor({
                     setTextPos(null);
                     hiddenInputRef.current?.blur();
                   }}
+                  title="Cancelar / Apagar"
                 >
-                  <Trash2 size={12} color="white" />
+                  <Trash2 size={14} color="white" />
                 </div>
 
+                {/* Botão Redimensionar Tamanho da Fonte (Inferior direito) */}
                 <div
-                  className="absolute w-6 h-6 bg-[#10b981] rounded-full flex items-center justify-center cursor-nwse-resize pointer-events-auto shadow-lg border-2 border-white"
+                  className="absolute w-7 h-7 bg-[#10b981] rounded-full flex items-center justify-center cursor-nwse-resize pointer-events-auto shadow-lg border-2 border-white hover:scale-110 active:scale-95 transition-transform"
                   style={{
-                    bottom: -12 / zoom,
-                    right: -12 / zoom,
+                    bottom: -14 / zoom,
+                    right: -14 / zoom,
                     transform: `scale(${1 / zoom})`,
                     transformOrigin: 'bottom right'
                   }}
@@ -6833,46 +6856,32 @@ export default function Editor({
                       initialSize: textSize,
                     });
                   }}
+                  title="Redimensionar tamanho"
                 >
-                  <Maximize2 size={12} color="white" />
+                  <Maximize2 size={14} color="white" />
                 </div>
 
-                {/* In-place Text Input & OK Button */}
-                <div 
-                  className="absolute flex flex-col md:flex-row items-center gap-2 pointer-events-auto"
-                  style={{
-                    top: 'calc(100% + 20px)',
-                    left: '50%',
-                    transform: `translateX(-50%) scale(${Math.max(0.5, 1 / zoom)})`,
-                    transformOrigin: 'top center'
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  <input
-                    type="text"
-                    value={textInput}
-                    onChange={(e) => setTextInput(e.target.value)}
-                    placeholder="Digite..."
-                    className="bg-[var(--bg-panel)]/95 backdrop-blur-md border-2 border-[var(--accent-color)] text-white px-4 py-3 rounded-2xl shadow-2xl outline-none min-w-[200px]"
-                    style={{ fontSize: '18px' }}
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleAddText();
-                      }
-                    }}
-                  />
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
+                {/* Digitação Direta no Canvas: Sem barra de digitação separada! */}
+                <input
+                  ref={hiddenInputRef}
+                  type="text"
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
                       handleAddText();
-                    }}
-                    className="bg-green-500 hover:bg-green-400 text-white p-3 rounded-2xl flex items-center justify-center shadow-2xl border-2 border-white/20 transition-transform active:scale-95"
-                    title="Confirmar Texto"
-                  >
-                    <Check size={24} strokeWidth={3} />
-                  </button>
-                </div>
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setShowTextInput(false);
+                      setTextInput("");
+                      setTextPos(null);
+                    }
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 pointer-events-auto cursor-text z-20"
+                  style={{ fontSize: '16px' }}
+                />
               </div>
             </div>
           )}

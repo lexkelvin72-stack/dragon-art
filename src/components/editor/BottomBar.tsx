@@ -36,8 +36,10 @@ interface BottomBarProps {
   handleToolPointerUp: () => void;
   currentColor: string;
   savedUserColors?: string[];
-  currentShape: 'line' | 'rect' | 'circle';
+  currentShape: 'line' | 'rect' | 'circle' | 'rope';
+  setCurrentShape?: (shape: 'line' | 'rect' | 'circle' | 'rope') => void;
   selectType: 'rect' | 'magic-wand' | 'lasso';
+  setSelectType?: (type: 'rect' | 'magic-wand' | 'lasso') => void;
   clearCurrentLayer: () => void;
   isTrashLongPress: React.MutableRefObject<boolean>;
   trashLongPressTimer: React.MutableRefObject<NodeJS.Timeout | null>;
@@ -125,7 +127,9 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
   currentColor,
   savedUserColors = [],
   currentShape,
+  setCurrentShape,
   selectType,
+  setSelectType,
   clearCurrentLayer,
   isTrashLongPress,
   trashLongPressTimer,
@@ -159,9 +163,9 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
   const [hoveredToolId, setHoveredToolId] = React.useState<string | null>(null);
   const [showToolGridMenu, setShowToolGridMenu] = React.useState(false);
   const [showPencilMenu, setShowPencilMenu] = React.useState(false);
-  const [showShapesGroup, setShowShapesGroup] = React.useState(false);
+  const [showShapesMenu, setShowShapesMenu] = React.useState(false);
+  const [showSelectMenu, setShowSelectMenu] = React.useState(false);
   const [showEffectsGroup, setShowEffectsGroup] = React.useState(false);
-  const [showMoreGroup, setShowMoreGroup] = React.useState(false);
 
   const getToolState = (id: string) => ({
     isHovered: hoveredToolId === id,
@@ -258,67 +262,49 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('saved-colors')}
         />
 
-        {/* 7. Grupo de Formas & Seleção */}
+        {/* 7. Formas (Linha, Retângulo, Círculo) */}
         <ToolButton 
-          id="shapes-group" 
-          icon={currentTool === 'select' ? <Square size={20} /> : currentShape === 'rect' ? <Square size={20} /> : currentShape === 'circle' ? <Circle size={20} /> : <Minus size={20} />} 
+          id="shape" 
+          icon={currentShape === 'line' ? <Minus size={20} className="transform -rotate-45" /> : currentShape === 'circle' ? <Circle size={20} /> : <Square size={20} />} 
           label="Formas" 
-          tooltip="Formas geométricas e Seleção."
-          active={['shape', 'select'].includes(currentTool) || showShapesGroup} 
+          tooltip="Desenhe linhas retas, retângulos ou círculos."
+          active={currentTool === 'shape' || showShapesMenu} 
           onClick={() => {
             sound.playClick();
-            setShowShapesGroup(!showShapesGroup);
+            selectTool('shape');
+            setShowShapesMenu(!showShapesMenu);
+            setShowSelectMenu(false);
             setShowEffectsGroup(false);
             setShowPencilMenu(false);
           }} 
-          {...getToolState('shapes-group')}
+          {...getToolState('shape')}
         />
 
-        {/* 8. Grupo de Efeitos & Luz */}
+        {/* 8. Seleção (Retângulo, Varinha, Laço) */}
         <ToolButton 
-          id="effects-group" 
-          icon={lightingEffect === 'lighten' ? <Sun size={20} /> : lightingEffect === 'darken' ? <Moon size={20} /> : <Droplet size={20} />} 
-          label="Efeitos" 
-          tooltip="Efeitos de suavização, luz e sombra."
-          active={['blur', 'smudge', 'airbrush'].includes(currentTool) || lightingEffect !== 'none' || showEffectsGroup} 
+          id="select" 
+          icon={selectType === 'magic-wand' ? <Wand2 size={20} className="text-amber-400" /> : selectType === 'lasso' ? <Circle size={20} className="border-dashed" /> : <Square size={20} className="border-dashed" />} 
+          label="Seleção" 
+          tooltip="Selecione partes da arte por retângulo, varinha mágica ou laço."
+          active={currentTool === 'select' || showSelectMenu} 
           onClick={() => {
             sound.playClick();
-            setShowEffectsGroup(!showEffectsGroup);
-            setShowShapesGroup(false);
+            selectTool('select');
+            setShowSelectMenu(!showSelectMenu);
+            setShowShapesMenu(false);
+            setShowEffectsGroup(false);
             setShowPencilMenu(false);
           }} 
-          {...getToolState('effects-group')}
+          {...getToolState('select')}
         />
 
-        {/* 9. Gradiente */}
-        <ToolButton 
-          id="gradient" 
-          icon={<GradientIcon size={20} className="text-amber-400" />} 
-          label="Gradiente" 
-          tooltip="Segure e arraste para criar uma faixa de degradê pixelado de pontos."
-          active={currentTool === 'gradient'} 
-          onClick={() => { selectTool('gradient'); closePanelsExceptFrames(); }} 
-          {...getToolState('gradient')}
-        />
-
-        {/* 10. Contorno */}
-        <ToolButton 
-          id="contour-fill" 
-          icon={<PenTool size={20} className="text-cyan-400" />} 
-          label="Contorno" 
-          tooltip="Desenhe um contorno livre e ele preenche o interior em tempo real."
-          active={currentTool === 'contour-fill'} 
-          onClick={() => { selectTool('contour-fill'); closePanelsExceptFrames(); }} 
-          {...getToolState('contour-fill')}
-        />
-
-        {/* 11. Texto */}
+        {/* 9. Texto */}
         <ToolButton 
           id="text" 
           shortcutKey={shortcuts.text} 
           icon={<Type size={20} />} 
           label="Texto" 
-          tooltip="Insira textos pixelados na sua arte."
+          tooltip="Insira textos pixelados na sua arte (escreva direto no canvas sem barra)."
           active={currentTool === 'text'} 
           onClick={() => { 
             if (currentTool === 'text') togglePanel('text'); else { selectTool('text'); closePanelsExceptFrames(); } 
@@ -326,7 +312,24 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('text')}
         />
 
-        {/* 12. Tilemap 3x3 */}
+        {/* 10. Efeitos & Luz */}
+        <ToolButton 
+          id="effects-group" 
+          icon={lightingEffect === 'lighten' ? <Sun size={20} /> : lightingEffect === 'darken' ? <Moon size={20} /> : <Sparkles size={20} />} 
+          label="Efeitos" 
+          tooltip="Efeitos especiais (Gradiente, Contorno, Borrão, Mesclar, Spray, Luz/Sombra)."
+          active={['blur', 'smudge', 'airbrush', 'gradient', 'contour-fill'].includes(currentTool) || lightingEffect !== 'none' || showEffectsGroup} 
+          onClick={() => {
+            sound.playClick();
+            setShowEffectsGroup(!showEffectsGroup);
+            setShowShapesMenu(false);
+            setShowSelectMenu(false);
+            setShowPencilMenu(false);
+          }} 
+          {...getToolState('effects-group')}
+        />
+
+        {/* 11. Tilemap 3x3 */}
         {setSeamlessMode && (
           <ToolButton 
             id="tilemap" 
@@ -341,7 +344,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           />
         )}
 
-        {/* 13. Câmera / Timelapse */}
+        {/* 12. Câmera / Timelapse */}
         <ToolButton 
           id="timelapse" 
           icon={<Video size={20} />} 
@@ -358,7 +361,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('timelapse')}
         />
 
-        {/* 14. Menu Completo de Ferramentas (Grade Ibis Paint) */}
+        {/* 13. Menu Completo de Ferramentas (Grade Ibis Paint) */}
         <ToolButton 
           id="tool-grid-menu" 
           icon={<Wand2 size={20} className="text-amber-400" />} 
@@ -375,66 +378,163 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
       </div>
     </div>
 
-    {/* Popover Flutuante de Formas & Seleção */}
+    {/* Popover Direto de Formas Geométricas */}
     <AnimatePresence>
-      {showShapesGroup && (
+      {showShapesMenu && (
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.9 }}
-          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:left-auto landscape:right-32 landscape:top-1/2 landscape:-translate-y-1/2 z-[1000] flex flex-col gap-2.5 p-3.5 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/50 shadow-[0_20px_50px_rgba(0,0,0,0.85)] w-[260px] max-w-[92vw] text-white select-none"
+          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:left-auto landscape:right-32 landscape:top-1/2 landscape:-translate-y-1/2 z-[1000] flex flex-col gap-2.5 p-3.5 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/50 shadow-[0_20px_50px_rgba(0,0,0,0.85)] w-[270px] max-w-[92vw] text-white select-none"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
             <span className="text-[11px] font-black uppercase text-[var(--accent-color)] tracking-wider flex items-center gap-1.5">
-              <Square size={14} /> Formas & Seleção
+              <Square size={14} /> Formas Geométricas
             </span>
             <button 
-              onClick={() => setShowShapesGroup(false)}
+              onClick={() => setShowShapesMenu(false)}
               className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all flex items-center justify-center text-[10px] font-bold"
             >
               ✕
             </button>
           </div>
 
-          <div className="space-y-2">
-            <div>
-              <span className="text-[8px] font-bold uppercase text-white/40 tracking-wider block mb-1">Formas Geométricas</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    if (currentTool === 'shape') togglePanel('shape');
-                    else { selectTool('shape'); closePanelsExceptFrames(); }
-                    setShowShapesGroup(false);
-                  }}
-                  className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
-                    currentTool === 'shape'
-                      ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
-                      : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
-                  }`}
-                >
-                  <Square size={16} />
-                  <span>Formas</span>
-                </button>
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    if (currentTool === 'select') togglePanel('select');
-                    else { selectTool('select'); closePanelsExceptFrames(); }
-                    setShowShapesGroup(false);
-                  }}
-                  className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
-                    currentTool === 'select'
-                      ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
-                      : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
-                  }`}
-                >
-                  <Wand2 size={16} />
-                  <span>Seleção</span>
-                </button>
-              </div>
-            </div>
+          <div className="grid grid-cols-3 gap-2 py-1">
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (setCurrentShape) setCurrentShape('line');
+                selectTool('shape');
+                closePanelsExceptFrames();
+                setShowShapesMenu(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'shape' && currentShape === 'line'
+                  ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Minus size={20} className="transform -rotate-45" />
+              <span>Linha</span>
+            </button>
+
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (setCurrentShape) setCurrentShape('rect');
+                selectTool('shape');
+                closePanelsExceptFrames();
+                setShowShapesMenu(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'shape' && currentShape === 'rect'
+                  ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Square size={20} />
+              <span>Retângulo</span>
+            </button>
+
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (setCurrentShape) setCurrentShape('circle');
+                selectTool('shape');
+                closePanelsExceptFrames();
+                setShowShapesMenu(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'shape' && currentShape === 'circle'
+                  ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Circle size={20} />
+              <span>Círculo</span>
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+
+    {/* Popover Direto de Modos de Seleção */}
+    <AnimatePresence>
+      {showSelectMenu && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.9 }}
+          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:left-auto landscape:right-32 landscape:top-1/2 landscape:-translate-y-1/2 z-[1000] flex flex-col gap-2.5 p-3.5 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/50 shadow-[0_20px_50px_rgba(0,0,0,0.85)] w-[270px] max-w-[92vw] text-white select-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <span className="text-[11px] font-black uppercase text-[var(--accent-color)] tracking-wider flex items-center gap-1.5">
+              <Wand2 size={14} /> Modo de Seleção
+            </span>
+            <button 
+              onClick={() => setShowSelectMenu(false)}
+              className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all flex items-center justify-center text-[10px] font-bold"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 py-1">
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (setSelectType) setSelectType('rect');
+                selectTool('select');
+                closePanelsExceptFrames();
+                setShowSelectMenu(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'select' && selectType === 'rect'
+                  ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Square size={20} className="border-dashed" />
+              <span>Retângulo</span>
+            </button>
+
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (setSelectType) setSelectType('magic-wand');
+                selectTool('select');
+                closePanelsExceptFrames();
+                setShowSelectMenu(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'select' && selectType === 'magic-wand'
+                  ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Wand2 size={20} className="text-amber-400" />
+              <span>Varinha</span>
+            </button>
+
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (setSelectType) setSelectType('lasso');
+                selectTool('select');
+                closePanelsExceptFrames();
+                setShowSelectMenu(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'select' && selectType === 'lasso'
+                  ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Circle size={20} className="border-dashed" />
+              <span>Laço</span>
+            </button>
           </div>
         </motion.div>
       )}
