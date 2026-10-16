@@ -100,6 +100,7 @@ import { generateId } from "./utils";
 import { PaletteManager } from "./components/editor/PaletteManager";
 import { TimelapsePanel } from "./components/editor/TimelapsePanel";
 import { DesktopModeLayout } from "./components/editor/DesktopModeLayout";
+import { cleanPixelJaggies, generateAutoShading } from "./services/aiPixelService";
 
 // New Imports
 import {
@@ -255,6 +256,14 @@ export default function Editor({
   useEffect(() => {
     localStorage.setItem("pixel_desktop_mode", String(desktopMode));
   }, [desktopMode]);
+
+  const [autoShadingActive, setAutoShadingActive] = useState<boolean>(() => {
+    return localStorage.getItem("pixel_auto_shading") === "true";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("pixel_auto_shading", String(autoShadingActive));
+  }, [autoShadingActive]);
 
   const [layoutMode, setLayoutMode] = useState<'classic' | 'modern' | 'minimal'>(() => {
     const saved = localStorage.getItem("pixel_layout_mode");
@@ -8344,6 +8353,18 @@ export default function Editor({
             setShortcutConfigMode={setShortcutConfigMode}
             desktopMode={desktopMode}
             setDesktopMode={setDesktopMode}
+            autoShadingActive={autoShadingActive}
+            setAutoShadingActive={setAutoShadingActive}
+            onCleanJaggies={() => {
+              if (currentLayerIndex >= 0 && currentLayerIndex < layers.length) {
+                const targetLayer = layers[currentLayerIndex];
+                const { cleanedData, removedCount } = cleanPixelJaggies(targetLayer.data, width, height);
+                if (removedCount > 0) {
+                  updateLayerData(currentLayerIndex, cleanedData);
+                  sound.playSuccess?.();
+                }
+              }
+            }}
           />
         )}
       </AnimatePresence>

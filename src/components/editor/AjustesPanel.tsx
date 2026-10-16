@@ -5,7 +5,7 @@ import {
   Volume2, Monitor, Layout, Paintbrush, ChevronLeft, ChevronRight, 
   Eye, EyeOff, Trash2, MousePointer2, Grid3X3, Circle, Square, 
   Lock, Unlock, FlipHorizontal, FlipVertical, ZoomIn, Keyboard, RotateCcw,
-  MonitorUp, Laptop
+  MonitorUp, Laptop, Sparkles, Sliders, Smartphone, Wand2
 } from 'lucide-react';
 
 interface AjustesPanelProps {
@@ -52,7 +52,10 @@ interface AjustesPanelProps {
   setShortcutConfigMode?: (key: string | null) => void;
   desktopMode?: boolean;
   setDesktopMode?: (v: boolean) => void;
-  initialTab?: 'tela' | 'ambiente' | 'sistema' | 'atalhos';
+  initialTab?: 'tela' | 'ambiente' | 'sistema' | 'atalhos' | 'controles' | 'ia';
+  onCleanJaggies?: () => void;
+  autoShadingActive?: boolean;
+  setAutoShadingActive?: (v: boolean) => void;
 }
 
 export const AjustesPanel: React.FC<AjustesPanelProps> = ({
@@ -97,9 +100,12 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
   setShortcutConfigMode,
   desktopMode = false,
   setDesktopMode,
-  initialTab = 'tela'
+  initialTab = 'tela',
+  onCleanJaggies,
+  autoShadingActive = false,
+  setAutoShadingActive
 }) => {
-  const [activeTab, setActiveTab] = useState<'tela' | 'ambiente' | 'sistema' | 'atalhos'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'tela' | 'ambiente' | 'controles' | 'ia' | 'sistema' | 'atalhos'>(initialTab);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isAmbienteTab = activeTab === 'ambiente';
@@ -163,17 +169,19 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
           </button>
         </div>
 
-        <div className="flex border-b border-white/5 bg-white/5">
+        <div className="flex border-b border-white/5 bg-white/5 overflow-x-auto hide-scrollbar">
           {[
-            { id: 'tela', label: 'Tela', icon: <Layout size={12} /> },
+            { id: 'tela', label: 'Canvas', icon: <Layout size={12} /> },
             { id: 'ambiente', label: 'Ambiente', icon: <Paintbrush size={12} /> },
-            { id: 'sistema', label: 'Sistema', icon: <Monitor size={12} /> },
+            { id: 'controles', label: 'Controles', icon: <Smartphone size={12} /> },
+            { id: 'ia', label: 'Assistente IA', icon: <Sparkles size={12} /> },
+            { id: 'sistema', label: 'Geral', icon: <Monitor size={12} /> },
             { id: 'atalhos', label: 'Atalhos', icon: <Keyboard size={12} /> }
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => { sound.playClick(); setActiveTab(tab.id as any); }}
-              className={`flex-1 py-3 flex items-center justify-center gap-1 text-[10px] font-bold uppercase transition-all ${activeTab === tab.id ? 'text-[var(--accent-color)] border-b-2 border-[var(--accent-color)] bg-[var(--accent-color)]/5' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
+              className={`flex-1 min-w-[70px] py-3 flex items-center justify-center gap-1 text-[10px] font-bold uppercase transition-all ${activeTab === tab.id ? 'text-[var(--accent-color)] border-b-2 border-[var(--accent-color)] bg-[var(--accent-color)]/5' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
             >
               {tab.icon} {tab.label}
             </button>
@@ -385,6 +393,90 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                       onChange={(e) => setBgBrightness(parseFloat(e.target.value))}
                       className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[var(--accent-color)]"
                     />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeTab === 'controles' && (
+              <motion.div key="controles" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
+                <div className="flex flex-col gap-3">
+                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                    <Smartphone size={12} /> ERGONOMIA & TOQUE MOBILE
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-white uppercase">Zona de Alcance dos Polegares</span>
+                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Alinha ferramentas ao alcance inferior</span>
+                      </div>
+                      <div className="px-2.5 py-1 bg-green-500/20 text-green-400 rounded-lg text-[10px] font-black">
+                        ATIVO
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-white uppercase">Prevenção de Toques Acidentais</span>
+                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Rejeição de palma e toque na borda</span>
+                      </div>
+                      <div className="px-2.5 py-1 bg-blue-500/20 text-blue-400 rounded-lg text-[10px] font-black">
+                        OTIMIZADO
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {activeTab === 'ia' && (
+              <motion.div key="ia" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
+                <div className="flex flex-col gap-3">
+                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                    <Sparkles size={12} className="text-amber-400" /> HABILIDADES & SKILLS DE IA
+                  </div>
+
+                  <div className="space-y-3">
+                    {/* Auto Shading */}
+                    <div className="flex items-center justify-between p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/5 rounded-2xl border border-amber-500/20">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-white uppercase flex items-center gap-1.5">
+                          <Wand2 size={13} className="text-amber-400" /> Auto-Shading Inteligente (Hue Shift)
+                        </span>
+                        <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
+                          Gera sombras frias e luzes quentes automáticas
+                        </span>
+                      </div>
+                      {setAutoShadingActive && (
+                        <button
+                          onClick={() => { sound.playClick(); setAutoShadingActive(!autoShadingActive); }}
+                          className={`w-12 h-6 rounded-full p-1 transition-all ${autoShadingActive ? 'bg-amber-500' : 'bg-gray-700'}`}
+                        >
+                          <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${autoShadingActive ? 'translate-x-6' : 'translate-x-0'}`} />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Pixel Cleaner */}
+                    <div className="flex flex-col p-4 bg-gradient-to-r from-indigo-500/10 to-blue-500/5 rounded-2xl border border-indigo-500/20 gap-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-white uppercase">Limpeza de Jaggies (Anti-Escada)</span>
+                          <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest">
+                            Remove cantos duplicados para uma pixel art polida
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          if (onCleanJaggies) onCleanJaggies();
+                        }}
+                        className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black rounded-xl uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 active:scale-95"
+                      >
+                        <Sparkles size={14} /> Executar Limpeza Inteligente
+                      </button>
+                    </div>
                   </div>
                 </div>
               </motion.div>
