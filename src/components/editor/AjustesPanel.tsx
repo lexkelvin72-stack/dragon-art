@@ -309,6 +309,14 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
                     {[
+                      { id: '/bg_pixels/cenario_castelo_fantasia.png', name: '🏰 Castelo Místico' },
+                      { id: '/bg_pixels/cenario_neo_city.png', name: '🌆 Neo City Cyber' },
+                      { id: '/bg_pixels/cenario_floresta_magica.png', name: '🌲 Floresta Encantada' },
+                      { id: '/bg_pixels/cenario_taverna_rpg.png', name: '🍺 Taverna Aconchegante' },
+                      { id: '/bg_pixels/cenario_espaco_nebulosa.png', name: '🌌 Nebulosa Cósmica' },
+                      { id: '/bg_pixels/cenario_montanha_crepusculo.png', name: '⛰️ Picos ao Crepúsculo' },
+                      { id: '/bg_pixels/cenario_vila_pixel.png', name: '🏡 Vila Pixel Art' },
+                      { id: '/bg_pixels/cenario_templo_antigo.png', name: '⛩️ Templo Ancestral' },
                       { id: '/bg_pixels/pixel_flores_campo.jpg', name: 'Campo de Flores 8-Bit' },
                       { id: '/bg_pixels/pixel_bar_piano.jpg', name: 'Bar & Piano Jazz 8-Bit' },
                       { id: '/bg_pixels/pixel_quarto_aconchegante.jpg', name: 'Quarto Aconchegante' },
