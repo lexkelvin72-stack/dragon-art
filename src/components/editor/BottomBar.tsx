@@ -507,7 +507,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           initial={{ opacity: 0, scale: 0.9, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: 10 }}
-          className="fixed bottom-20 left-4 landscape:bottom-auto landscape:top-16 landscape:left-16 z-[99999] flex flex-col gap-3 p-4 bg-[#121218]/95 backdrop-blur-2xl border-2 border-[var(--accent-color)]/70 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] w-[275px] max-w-[90vw] shrink-0 text-white cursor-grab active:cursor-grabbing select-none"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:top-1/2 landscape:-translate-y-1/2 landscape:left-1/2 landscape:-translate-x-1/2 z-[99999] flex flex-col gap-3 p-4 bg-[#121218]/95 backdrop-blur-2xl border-2 border-[var(--accent-color)]/70 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] w-[285px] max-w-[90vw] shrink-0 text-white cursor-grab active:cursor-grabbing select-none"
         >
           {/* Header Draggable with Drag Handle */}
           <div className="flex items-center justify-between border-b border-white/10 pb-2 cursor-grab active:cursor-grabbing">

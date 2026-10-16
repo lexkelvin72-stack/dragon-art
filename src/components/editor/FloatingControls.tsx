@@ -99,7 +99,7 @@ export const FloatingControls: React.FC<FloatingControlsProps> = React.memo(({
         dragConstraints={constraintRef}
         dragElastic={0.1}
         initial={{ x: 0, y: 0 }}
-        className={`fixed right-3 top-24 z-[60] flex flex-col items-center gap-2 p-1.5 bg-[#121218]/95 backdrop-blur-2xl rounded-3xl border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.8)] transition-opacity duration-300 ${!uiVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+        className={`fixed right-2.5 sm:right-4 top-20 sm:top-24 landscape:top-4 landscape:right-16 z-[60] flex flex-col items-center gap-2 p-1.5 bg-[#121218]/90 backdrop-blur-2xl rounded-3xl border border-white/20 shadow-[0_15px_35px_rgba(0,0,0,0.7)] transition-opacity duration-300 ${!uiVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         style={{ cursor: 'grab' }}
         whileDrag={{ cursor: 'grabbing', scale: 1.05, opacity: 0.9 }}
       >
