@@ -149,8 +149,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   const dragBoundsRef = React.useRef(typeof document !== 'undefined' ? document.body : null);
   return (
     <>
-      <div className={`top-bar fixed top-2 left-1/2 -translate-x-1/2 landscape:left-3 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 landscape:h-auto landscape:max-h-[92vh] landscape:w-auto bg-transparent p-0.5 z-50 max-w-[96vw] overflow-hidden transition-all duration-300 pointer-events-none`}>
-        <div className="flex items-center landscape:flex-col gap-1 sm:gap-1.5 relative p-1.5 bg-[#121218]/90 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_15px_35px_rgba(0,0,0,0.6)] max-w-full overflow-x-auto landscape:overflow-x-visible landscape:max-h-[88vh] landscape:overflow-y-auto hide-scrollbar touch-pan-x select-none my-auto pointer-events-auto">
+      <div className={`top-bar fixed top-2 left-1/2 -translate-x-1/2 landscape:left-2.5 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 landscape:h-auto landscape:max-h-[92vh] landscape:w-auto bg-transparent p-0.5 z-50 max-w-[96vw] overflow-hidden transition-all duration-300 pointer-events-none`}>
+        <div className="flex items-center landscape:grid landscape:grid-cols-2 gap-1 sm:gap-1.5 relative p-1.5 sm:p-2 bg-[#121218]/90 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_15px_35px_rgba(0,0,0,0.6)] max-w-full overflow-x-auto landscape:overflow-x-visible landscape:max-h-[88vh] landscape:overflow-y-auto hide-scrollbar touch-pan-x select-none pointer-events-auto">
             {/* UI Toggle Button - Always Visible and Clickable */}
             {showUiToggle && (
               <ToolButton 
@@ -165,7 +165,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
             )}
 
             {/* Action Buttons Group - These hide with uiVisible */}
-            <div className={`flex flex-nowrap justify-center items-center landscape:flex-col gap-1.5 transition-all duration-300 ${!uiVisible ? 'opacity-0 scale-90 pointer-events-none' : 'opacity-100 scale-100'}`}>
+            <div className={`transition-all duration-300 ${!uiVisible ? 'hidden' : 'flex flex-nowrap items-center gap-1 sm:gap-1.5 landscape:contents'}`}>
                 {onBack && (
                   <ToolButton id="back" icon={<Home size={20} />} label="Menu" tooltip="Voltar para o menu inicial." onClick={onBack} />
                 )}
@@ -197,10 +197,10 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
                   <AnimatePresence>
                     {showViewMenu && (
                       <motion.div 
-                        initial={{ opacity: 0, scale: 0.9, y: 8 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.9, y: 8 }}
-                        className="absolute top-full mt-3 left-1/2 -translate-x-1/2 bg-[#141418]/95 backdrop-blur-2xl border border-white/10 p-2 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] z-50 flex items-center gap-2"
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        className="fixed top-16 left-1/2 -translate-x-1/2 landscape:top-1/2 landscape:bottom-auto landscape:left-28 landscape:-translate-y-1/2 bg-[#141418]/95 backdrop-blur-2xl border border-white/20 p-2.5 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] z-[1000] flex flex-row landscape:flex-col items-center gap-2 max-w-[92vw]"
                       >
                         {/* 1. Malha (Grid) */}
                         <ToolButton 

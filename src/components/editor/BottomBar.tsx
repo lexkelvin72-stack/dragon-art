@@ -172,31 +172,29 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
 
   return (
     <>
-      <div className={`bottom-bar fixed bottom-2 left-1/2 -translate-x-1/2 landscape:left-auto landscape:right-3 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 landscape:h-auto landscape:max-h-[92vh] landscape:w-auto bg-transparent p-0.5 z-[500] max-w-[96vw] overflow-hidden transition-all duration-300 pointer-events-none ${!uiVisible ? 'opacity-20 pointer-events-none' : ''}`}>
-      <div className="flex items-center landscape:flex-col gap-1 sm:gap-1.5 relative p-1.5 bg-[#121218]/90 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_15px_35px_rgba(0,0,0,0.6)] max-w-full overflow-x-auto landscape:overflow-x-visible landscape:max-h-[88vh] landscape:overflow-y-auto hide-scrollbar touch-pan-x select-none my-auto pointer-events-auto">
+      <div className={`bottom-bar fixed bottom-2 left-1/2 -translate-x-1/2 landscape:left-auto landscape:right-2.5 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 landscape:h-auto landscape:max-h-[92vh] landscape:w-auto bg-transparent p-0.5 z-[500] max-w-[96vw] overflow-hidden transition-all duration-300 pointer-events-none ${!uiVisible ? 'opacity-0 pointer-events-none' : ''}`}>
+      <div className="flex items-center landscape:grid landscape:grid-cols-2 gap-1 sm:gap-1.5 relative p-1.5 sm:p-2 bg-[#121218]/90 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_15px_35px_rgba(0,0,0,0.6)] max-w-full overflow-x-auto landscape:overflow-x-visible landscape:max-h-[88vh] landscape:overflow-y-auto hide-scrollbar touch-pan-x select-none pointer-events-auto">
 
-        {/* 1. Lápis / Caneta com Popover de Tamanho, Opacidade e Pressão */}
-        <div className="relative">
-          <ToolButton 
-            id="pencil" 
-            shortcutKey={shortcuts.pencil}
-            icon={<Pencil size={20} />} 
-            label="Lápis" 
-            tooltip="Desenhe pixel a pixel. Clique novamente para ajustes de tamanho, opacidade e pressão da caneta."
-            active={currentTool === 'pencil'} 
-            onClick={() => { 
-              if (currentTool === 'pencil') {
-                sound.playClick();
-                setShowPencilMenu(!showPencilMenu);
-              } else { 
-                selectTool('pencil'); 
-                closePanelsExceptFrames();
-                setShowPencilMenu(false);
-              } 
-            }} 
-            {...getToolState('pencil')}
-          />
-        </div>
+        {/* 1. Lápis / Caneta */}
+        <ToolButton 
+          id="pencil" 
+          shortcutKey={shortcuts.pencil}
+          icon={<Pencil size={20} />} 
+          label="Lápis" 
+          tooltip="Desenhe pixel a pixel. Clique novamente para ajustes de tamanho, opacidade e pressão da caneta."
+          active={currentTool === 'pencil'} 
+          onClick={() => { 
+            if (currentTool === 'pencil') {
+              sound.playClick();
+              setShowPencilMenu(!showPencilMenu);
+            } else { 
+              selectTool('pencil'); 
+              closePanelsExceptFrames();
+              setShowPencilMenu(false);
+            } 
+          }} 
+          {...getToolState('pencil')}
+        />
 
         {/* 2. Borracha */}
         <ToolButton 
@@ -225,30 +223,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('fill')}
         />
 
-        {/* 4. Cores */}
-        <ToolButton 
-          id="colors" 
-          icon={<Palette size={22} />} 
-          label="Cores" 
-          tooltip="Abra a roda de cores e paletas."
-          active={activePanel === 'colors'} 
-          onClick={() => togglePanel('colors')} 
-          color={currentColor} 
-          {...getToolState('colors')}
-        />
-
-        {/* 4.5. Cores Salvas */}
-        <ToolButton 
-          id="saved-colors" 
-          icon={<ChameleonIcon currentColor={currentColor} savedColors={savedUserColors} />} 
-          label="Salvas" 
-          tooltip="Visualize e gerencie suas cores salvas."
-          active={activePanel === 'saved-colors'} 
-          onClick={() => togglePanel('saved-colors')} 
-          {...getToolState('saved-colors')}
-        />
-
-        {/* 5. Conta-gotas */}
+        {/* 4. Conta-gotas / Pipeta */}
         <ToolButton 
           id="pipette" 
           shortcutKey={shortcuts.picker} 
@@ -260,7 +235,62 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('pipette')}
         />
 
-        {/* 5.5 Novas Ferramentas Especiais Diretas: Gradiente & Contorno */}
+        {/* 5. Cores */}
+        <ToolButton 
+          id="colors" 
+          icon={<Palette size={22} />} 
+          label="Cores" 
+          tooltip="Abra a roda de cores e paletas."
+          active={activePanel === 'colors'} 
+          onClick={() => togglePanel('colors')} 
+          color={currentColor} 
+          {...getToolState('colors')}
+        />
+
+        {/* 6. Cores Salvas */}
+        <ToolButton 
+          id="saved-colors" 
+          icon={<ChameleonIcon currentColor={currentColor} savedColors={savedUserColors} />} 
+          label="Salvas" 
+          tooltip="Visualize e gerencie suas cores salvas."
+          active={activePanel === 'saved-colors'} 
+          onClick={() => togglePanel('saved-colors')} 
+          {...getToolState('saved-colors')}
+        />
+
+        {/* 7. Grupo de Formas & Seleção */}
+        <ToolButton 
+          id="shapes-group" 
+          icon={currentTool === 'select' ? <Square size={20} /> : currentShape === 'rect' ? <Square size={20} /> : currentShape === 'circle' ? <Circle size={20} /> : <Minus size={20} />} 
+          label="Formas" 
+          tooltip="Formas geométricas e Seleção."
+          active={['shape', 'select'].includes(currentTool) || showShapesGroup} 
+          onClick={() => {
+            sound.playClick();
+            setShowShapesGroup(!showShapesGroup);
+            setShowEffectsGroup(false);
+            setShowPencilMenu(false);
+          }} 
+          {...getToolState('shapes-group')}
+        />
+
+        {/* 8. Grupo de Efeitos & Luz */}
+        <ToolButton 
+          id="effects-group" 
+          icon={lightingEffect === 'lighten' ? <Sun size={20} /> : lightingEffect === 'darken' ? <Moon size={20} /> : <Droplet size={20} />} 
+          label="Efeitos" 
+          tooltip="Efeitos de suavização, luz e sombra."
+          active={['blur', 'smudge', 'airbrush'].includes(currentTool) || lightingEffect !== 'none' || showEffectsGroup} 
+          onClick={() => {
+            sound.playClick();
+            setShowEffectsGroup(!showEffectsGroup);
+            setShowShapesGroup(false);
+            setShowPencilMenu(false);
+          }} 
+          {...getToolState('effects-group')}
+        />
+
+        {/* 9. Gradiente */}
         <ToolButton 
           id="gradient" 
           icon={<GradientIcon size={20} className="text-amber-400" />} 
@@ -270,6 +300,8 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           onClick={() => { selectTool('gradient'); closePanelsExceptFrames(); }} 
           {...getToolState('gradient')}
         />
+
+        {/* 10. Contorno */}
         <ToolButton 
           id="contour-fill" 
           icon={<PenTool size={20} className="text-cyan-400" />} 
@@ -280,175 +312,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('contour-fill')}
         />
 
-        {/* 6. Grupo de Formas & Seleção */}
-        <div className="relative">
-          <ToolButton 
-            id="shapes-group" 
-            icon={currentTool === 'select' ? <Square size={20} /> : currentShape === 'rect' ? <Square size={20} /> : currentShape === 'circle' ? <Circle size={20} /> : <Minus size={20} />} 
-            label="Formas" 
-            tooltip="Formas geométricas e Seleção."
-            active={['shape', 'select'].includes(currentTool)} 
-            onClick={() => {
-              sound.playClick();
-              setShowShapesGroup(!showShapesGroup);
-              setShowEffectsGroup(false);
-              setShowMoreGroup(false);
-            }} 
-            {...getToolState('shapes-group')}
-          />
-
-          <AnimatePresence>
-            {showShapesGroup && (
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.8 }}
-                animate={{ opacity: 1, y: -70, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.8 }}
-                className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:mb-0 landscape:left-auto landscape:right-full landscape:mr-3 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 flex flex-row gap-2 p-2 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/40 shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-[99999] shrink-0"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <ToolButton 
-                  id="shape" 
-                  shortcutKey={shortcuts.shape} 
-                  icon={currentShape === 'line' ? <Minus size={20} /> : currentShape === 'rect' ? <Square size={20} /> : <Circle size={20} />} 
-                  label="Formas" 
-                  tooltip="Desenhe retas, círculos ou retângulos."
-                  active={currentTool === 'shape'} 
-                  onClick={() => { 
-                    if (currentTool === 'shape') togglePanel('shape'); else { selectTool('shape'); closePanelsExceptFrames(); } 
-                    setShowShapesGroup(false);
-                  }} 
-                />
-                <ToolButton 
-                  id="select" 
-                  shortcutKey={shortcuts.select}
-                  icon={selectType === 'rect' ? <Square size={20} /> : <Circle size={20} />} 
-                  label="Seleção" 
-                  tooltip="Selecione e mova partes da área de desenho."
-                  active={currentTool === 'select'} 
-                  onClick={() => { 
-                    if (currentTool === 'select') togglePanel('select'); else { selectTool('select'); closePanelsExceptFrames(); } 
-                    setShowShapesGroup(false);
-                  }} 
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* 7. Grupo de Efeitos & Luz */}
-        <div className="relative">
-          <ToolButton 
-            id="effects-group" 
-            icon={lightingEffect === 'lighten' ? <Sun size={20} /> : lightingEffect === 'darken' ? <Moon size={20} /> : <Droplet size={20} />} 
-            label="Efeitos" 
-            tooltip="Efeitos de suavização, luz e sombra."
-            active={['blur', 'smudge', 'airbrush'].includes(currentTool) || lightingEffect !== 'none'} 
-            onClick={() => {
-              sound.playClick();
-              setShowEffectsGroup(!showEffectsGroup);
-              setShowShapesGroup(false);
-              setShowMoreGroup(false);
-            }} 
-            {...getToolState('effects-group')}
-          />
-
-          <AnimatePresence>
-            {showEffectsGroup && (
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.8 }}
-                animate={{ opacity: 1, y: -70, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.8 }}
-                className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:mb-0 landscape:left-auto landscape:right-full landscape:mr-3 landscape:top-1/2 landscape:-translate-y-1/2 landscape:translate-x-0 flex flex-row gap-2 p-2 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/40 shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-[99999] shrink-0"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <ToolButton 
-                  id="gradient" 
-                  icon={<Sparkles size={20} />} 
-                  label="Gradiente" 
-                  tooltip="Segure e arraste para criar uma faixa de degradê pixelado de pontos."
-                  active={currentTool === 'gradient'} 
-                  onClick={() => { selectTool('gradient'); setShowEffectsGroup(false); closePanelsExceptFrames(); }} 
-                />
-                <ToolButton 
-                  id="contour-fill" 
-                  icon={<PenTool size={20} />} 
-                  label="Contorno" 
-                  tooltip="Traçe um contorno livre e ele preenche o interior em tempo real."
-                  active={currentTool === 'contour-fill'} 
-                  onClick={() => { selectTool('contour-fill'); setShowEffectsGroup(false); closePanelsExceptFrames(); }} 
-                />
-                <ToolButton 
-                  id="blur" 
-                  icon={<Droplet size={20} />} 
-                  label="Borrão" 
-                  tooltip="Suavize as cores."
-                  active={currentTool === 'blur'} 
-                  onClick={() => { selectTool('blur'); setShowEffectsGroup(false); closePanelsExceptFrames(); }} 
-                />
-                <ToolButton 
-                  id="smudge" 
-                  icon={<Wind size={20} />} 
-                  label="Mesclar" 
-                  tooltip="Misture as cores."
-                  active={currentTool === 'smudge'} 
-                  onClick={() => {
-                    if (!isPro) {
-                      if (setShowUpgradeModal) setShowUpgradeModal(true);
-                      return;
-                    }
-                    selectTool('smudge'); setShowEffectsGroup(false); closePanelsExceptFrames();
-                  }} 
-                />
-                <ToolButton 
-                  id="airbrush" 
-                  icon={<Cloud size={20} />} 
-                  label="Spray" 
-                  tooltip="Pinte com spray."
-                  active={currentTool === 'airbrush'} 
-                  onClick={() => {
-                    if (!isPro) {
-                      if (setShowUpgradeModal) setShowUpgradeModal(true);
-                      return;
-                    }
-                    selectTool('airbrush'); setShowEffectsGroup(false); closePanelsExceptFrames();
-                  }} 
-                />
-                <ToolButton 
-                  id="sun" 
-                  icon={<Sun size={20} />} 
-                  label="Luz" 
-                  tooltip="Efeito de claridade."
-                  active={lightingEffect === 'lighten'} 
-                  onClick={() => {
-                    sound.playClick();
-                    if (!isPro) {
-                      if (setShowUpgradeModal) setShowUpgradeModal(true);
-                      return;
-                    }
-                    selectEffect(lightingEffect === 'lighten' ? 'none' : 'lighten'); setShowEffectsGroup(false);
-                  }}
-                />
-                <ToolButton 
-                  id="moon" 
-                  icon={<Moon size={20} />} 
-                  label="Sombra" 
-                  tooltip="Efeito de escuridão."
-                  active={lightingEffect === 'darken'} 
-                  onClick={() => {
-                    sound.playClick();
-                    if (!isPro) {
-                      if (setShowUpgradeModal) setShowUpgradeModal(true);
-                      return;
-                    }
-                    selectEffect(lightingEffect === 'darken' ? 'none' : 'darken'); setShowEffectsGroup(false);
-                  }}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* 8. Texto (direto, sem submenu) */}
+        {/* 11. Texto */}
         <ToolButton 
           id="text" 
           shortcutKey={shortcuts.text} 
@@ -462,7 +326,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('text')}
         />
 
-        {/* 9. Tilemap 3x3 */}
+        {/* 12. Tilemap 3x3 */}
         {setSeamlessMode && (
           <ToolButton 
             id="tilemap" 
@@ -477,7 +341,7 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           />
         )}
 
-        {/* 10. Câmera / Timelapse */}
+        {/* 13. Câmera / Timelapse */}
         <ToolButton 
           id="timelapse" 
           icon={<Video size={20} />} 
@@ -494,8 +358,204 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           {...getToolState('timelapse')}
         />
 
+        {/* 14. Menu Completo de Ferramentas (Grade Ibis Paint) */}
+        <ToolButton 
+          id="tool-grid-menu" 
+          icon={<Wand2 size={20} className="text-amber-400" />} 
+          label="Grade" 
+          tooltip="Abra o menu com todas as 12 ferramentas em tela cheia (Estilo Ibis Paint)."
+          active={showToolGridMenu} 
+          onClick={() => {
+            sound.playClick();
+            setShowToolGridMenu(true);
+          }} 
+          {...getToolState('tool-grid-menu')}
+        />
+
       </div>
     </div>
+
+    {/* Popover Flutuante de Formas & Seleção */}
+    <AnimatePresence>
+      {showShapesGroup && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.9 }}
+          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:left-auto landscape:right-32 landscape:top-1/2 landscape:-translate-y-1/2 z-[1000] flex flex-col gap-2.5 p-3.5 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/50 shadow-[0_20px_50px_rgba(0,0,0,0.85)] w-[260px] max-w-[92vw] text-white select-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <span className="text-[11px] font-black uppercase text-[var(--accent-color)] tracking-wider flex items-center gap-1.5">
+              <Square size={14} /> Formas & Seleção
+            </span>
+            <button 
+              onClick={() => setShowShapesGroup(false)}
+              className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all flex items-center justify-center text-[10px] font-bold"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <div>
+              <span className="text-[8px] font-bold uppercase text-white/40 tracking-wider block mb-1">Formas Geométricas</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    if (currentTool === 'shape') togglePanel('shape');
+                    else { selectTool('shape'); closePanelsExceptFrames(); }
+                    setShowShapesGroup(false);
+                  }}
+                  className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                    currentTool === 'shape'
+                      ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                      : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+                  }`}
+                >
+                  <Square size={16} />
+                  <span>Formas</span>
+                </button>
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    if (currentTool === 'select') togglePanel('select');
+                    else { selectTool('select'); closePanelsExceptFrames(); }
+                    setShowShapesGroup(false);
+                  }}
+                  className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                    currentTool === 'select'
+                      ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm'
+                      : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+                  }`}
+                >
+                  <Wand2 size={16} />
+                  <span>Seleção</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+
+    {/* Popover Flutuante de Efeitos & Iluminação */}
+    <AnimatePresence>
+      {showEffectsGroup && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.9 }}
+          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:left-auto landscape:right-32 landscape:top-1/2 landscape:-translate-y-1/2 z-[1000] flex flex-col gap-2.5 p-3.5 bg-[#121218]/95 backdrop-blur-2xl rounded-2xl border-2 border-[var(--accent-color)]/50 shadow-[0_20px_50px_rgba(0,0,0,0.85)] w-[280px] max-w-[92vw] max-h-[85vh] overflow-y-auto custom-scrollbar text-white select-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <span className="text-[11px] font-black uppercase text-[var(--accent-color)] tracking-wider flex items-center gap-1.5">
+              <Sparkles size={14} /> Pintura & Efeitos
+            </span>
+            <button 
+              onClick={() => setShowEffectsGroup(false)}
+              className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all flex items-center justify-center text-[10px] font-bold"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 py-1">
+            <button
+              onClick={() => { selectTool('gradient'); setShowEffectsGroup(false); closePanelsExceptFrames(); }}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'gradient' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Sparkles size={16} className="text-amber-400" />
+              <span>Gradiente</span>
+            </button>
+            <button
+              onClick={() => { selectTool('contour-fill'); setShowEffectsGroup(false); closePanelsExceptFrames(); }}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'contour-fill' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <PenTool size={16} className="text-cyan-400" />
+              <span>Contorno</span>
+            </button>
+            <button
+              onClick={() => { selectTool('blur'); setShowEffectsGroup(false); closePanelsExceptFrames(); }}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'blur' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Droplet size={16} className="text-blue-400" />
+              <span>Borrão</span>
+            </button>
+            <button
+              onClick={() => {
+                if (!isPro) {
+                  if (setShowUpgradeModal) setShowUpgradeModal(true);
+                  return;
+                }
+                selectTool('smudge'); setShowEffectsGroup(false); closePanelsExceptFrames();
+              }}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'smudge' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Wind size={16} className="text-teal-400" />
+              <span>Mesclar</span>
+            </button>
+            <button
+              onClick={() => {
+                if (!isPro) {
+                  if (setShowUpgradeModal) setShowUpgradeModal(true);
+                  return;
+                }
+                selectTool('airbrush'); setShowEffectsGroup(false); closePanelsExceptFrames();
+              }}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                currentTool === 'airbrush' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Cloud size={16} className="text-purple-400" />
+              <span>Spray</span>
+            </button>
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (!isPro) {
+                  if (setShowUpgradeModal) setShowUpgradeModal(true);
+                  return;
+                }
+                selectEffect(lightingEffect === 'lighten' ? 'none' : 'lighten'); setShowEffectsGroup(false);
+              }}
+              className={`flex items-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                lightingEffect === 'lighten' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Sun size={16} className="text-yellow-400" />
+              <span>Clarear</span>
+            </button>
+            <button
+              onClick={() => {
+                sound.playClick();
+                if (!isPro) {
+                  if (setShowUpgradeModal) setShowUpgradeModal(true);
+                  return;
+                }
+                selectEffect(lightingEffect === 'darken' ? 'none' : 'darken'); setShowEffectsGroup(false);
+              }}
+              className={`col-span-2 flex items-center justify-center gap-2 p-2 rounded-xl border text-[10px] font-bold transition-all ${
+                lightingEffect === 'darken' ? 'bg-[var(--accent-color)] text-white border-white/40 shadow-sm' : 'bg-white/5 hover:bg-white/10 text-white/80 border-white/10'
+              }`}
+            >
+              <Moon size={16} className="text-indigo-400" />
+              <span>Escurecer (Sombra)</span>
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
 
     {/* Painel Flutuante Draggable / Livre para Ajustes do Lápis/Caneta (Sem fundo escuro blocking a tela) */}
     <AnimatePresence>
@@ -504,10 +564,10 @@ export const BottomBar: React.FC<BottomBarProps> = React.memo(({
           drag
           dragMomentum={false}
           dragElastic={0.05}
-          initial={{ opacity: 0, scale: 0.9, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.9, y: 10 }}
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:top-1/2 landscape:-translate-y-1/2 landscape:left-1/2 landscape:-translate-x-1/2 z-[99999] flex flex-col gap-3 p-4 bg-[#121218]/95 backdrop-blur-2xl border-2 border-[var(--accent-color)]/70 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] w-[285px] max-w-[90vw] shrink-0 text-white cursor-grab active:cursor-grabbing select-none"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.95 }}
+          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 landscape:bottom-auto landscape:top-1/2 landscape:-translate-y-1/2 landscape:left-auto landscape:right-32 z-[1000] flex flex-col gap-3 p-4 bg-[#121218]/95 backdrop-blur-2xl border-2 border-[var(--accent-color)]/70 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] w-[285px] max-w-[90vw] max-h-[85vh] overflow-y-auto custom-scrollbar shrink-0 text-white cursor-grab active:cursor-grabbing select-none"
         >
           {/* Header Draggable with Drag Handle */}
           <div className="flex items-center justify-between border-b border-white/10 pb-2 cursor-grab active:cursor-grabbing">
