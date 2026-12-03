@@ -487,12 +487,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, isPro = fa
               <button
                 onClick={() => {
                   sound.playClick();
-                  window.open(CONFIG.STRIPE_PRO_LINK, '_blank');
+                  onEnterApp();
                 }}
                 className="w-full py-4 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 text-black font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl shadow-amber-500/30 active:scale-95 transition-all flex items-center justify-center gap-2"
               >
                 <Star size={18} className="fill-black" />
-                <span>Garantir Acesso Vitalício PRO</span>
+                <span>Abrir DragonArt Grátis</span>
               </button>
             </div>
 
@@ -563,10 +563,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, isPro = fa
           <button onClick={onEnterApp} className="hover:text-amber-400 transition-colors">Entrar no Estúdio</button>
           <button onClick={() => setShowEbookModal(true)} className="hover:text-amber-400 transition-colors">E-Book (66 Caps)</button>
           <a href={CONFIG.INSTAGRAM_URL} target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors">Instagram Oficial</a>
+          <a href={CONFIG.PRIVACY_POLICY_URL} target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors">Política de Privacidade</a>
         </div>
 
         <div className="pt-6 border-t border-white/5 text-[10px] text-white/40 font-semibold">
-          © 2026 DragonART WyrmPIXEL Studio v1.17.0 • Todos os direitos reservados.
+          © 2026 DragonArt Studio v{CONFIG.VERSION} • Todos os direitos reservados.
         </div>
       </footer>
 
@@ -574,8 +575,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, isPro = fa
       <EbookModal 
         isOpen={showEbookModal} 
         onClose={() => setShowEbookModal(false)} 
-        isPro={isPro}
-        onOpenProModal={() => window.open(CONFIG.STRIPE_PRO_LINK, '_blank')}
+        isPro={true}
+        onOpenProModal={() => onEnterApp()}
       />
 
       {/* LIGHTBOX DE ZOOM INDIVIDUAL DAS IMAGENS NA LANDING PAGE */}

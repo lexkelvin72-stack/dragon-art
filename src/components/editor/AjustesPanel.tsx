@@ -141,7 +141,7 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className={`absolute inset-0 transition-colors duration-300 ${isAmbienteTab ? 'bg-black/40' : 'bg-black/75 backdrop-blur-md'}`}
+        className={`absolute inset-0 transition-colors duration-300 ${isAmbienteTab ? 'bg-black/45' : 'bg-black/75'}`}
       />
 
       <motion.div 
@@ -149,41 +149,47 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.95, opacity: 0, y: 40 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className={`relative border border-white/10 rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md shadow-2xl flex flex-col overflow-hidden transition-all duration-300 ${
+        className={`relative pixel-floating-panel rounded-t-lg sm:rounded-lg w-full sm:max-w-xl flex flex-col overflow-hidden transition-all duration-300 ${
           isAmbienteTab 
-            ? 'bg-[#1a1a1a]/95 backdrop-blur-2xl max-h-[75vh] sm:max-h-[80vh]' 
-            : 'bg-[#121212] max-h-[85vh] sm:max-h-[80vh]'
+            ? 'max-h-[82vh] sm:max-h-[84vh]' 
+            : 'max-h-[86vh] sm:max-h-[84vh]'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden flex justify-center pt-2 pb-1">
-          <div className="w-10 h-1 bg-white/20 rounded-full" />
+          <div className="w-10 h-1 bg-[#6e4826] rounded-none" />
         </div>
 
-        <div className="px-4 py-3 border-b border-white/5 flex justify-between items-center bg-black/20">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <Settings size={16} className="text-[var(--accent-color)]" /> CONFIGURAÇÕES
+        <div className="px-4 py-3 border-b-2 border-[#523722] flex justify-between items-center bg-[#362417]">
+          <h2 className="text-sm font-black text-[#f6ead3] flex items-center gap-2 tracking-wide">
+            <Settings size={16} className="text-[#f5c258]" /> CONFIGURAÇÕES DO ESTÚDIO
           </h2>
-          <button onClick={() => setActivePanel(null)} className="text-gray-400 hover:text-white p-1.5 bg-white/5 hover:bg-red-500/20 hover:text-red-500 rounded-full transition-all">
+          <button onClick={() => setActivePanel(null)} className="text-[#d8c29d] hover:text-[#fff6e3] p-1.5 bg-[#241811] hover:bg-[#5c201b] border border-[#523722] rounded transition-all">
             <X size={16} />
           </button>
         </div>
 
-        <div className="flex border-b border-white/5 bg-white/5 overflow-x-auto hide-scrollbar">
+        {/* Abas organizadas sem aperto e sem corte de texto */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-2 border-b-2 border-[#523722] bg-[#1b120c]">
           {[
-            { id: 'tela', label: 'Canvas', icon: <Layout size={12} /> },
-            { id: 'ambiente', label: 'Ambiente', icon: <Paintbrush size={12} /> },
-            { id: 'controles', label: 'Controles', icon: <Smartphone size={12} /> },
-            { id: 'ia', label: 'Assistente IA', icon: <Sparkles size={12} /> },
-            { id: 'sistema', label: 'Geral', icon: <Monitor size={12} /> },
-            { id: 'atalhos', label: 'Atalhos', icon: <Keyboard size={12} /> }
+            { id: 'tela', label: 'Canvas', icon: <Layout size={13} /> },
+            { id: 'ambiente', label: 'Ambiente', icon: <Paintbrush size={13} /> },
+            { id: 'controles', label: 'Toque', icon: <Smartphone size={13} /> },
+            { id: 'ia', label: 'IA', icon: <Sparkles size={13} /> },
+            { id: 'sistema', label: 'Geral', icon: <Monitor size={13} /> },
+            { id: 'atalhos', label: 'Atalhos', icon: <Keyboard size={13} /> }
           ].map(tab => (
             <button
               key={tab.id}
               onClick={() => { sound.playClick(); setActiveTab(tab.id as any); }}
-              className={`flex-1 min-w-[70px] py-3 flex items-center justify-center gap-1 text-[10px] font-bold uppercase transition-all ${activeTab === tab.id ? 'text-[var(--accent-color)] border-b-2 border-[var(--accent-color)] bg-[var(--accent-color)]/5' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
+              className={`py-2 px-2 rounded-md border-2 flex items-center justify-center gap-1.5 text-[11px] font-bold tracking-normal whitespace-nowrap transition-all ${
+                activeTab === tab.id
+                  ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]'
+                  : 'bg-[#241811] text-[#cbb292] border-[#3d281a] hover:text-[#f6ead3] hover:bg-[#332318]'
+              }`}
             >
-              {tab.icon} {tab.label}
+              {tab.icon}
+              <span>{tab.label}</span>
             </button>
           ))}
         </div>
@@ -194,13 +200,13 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
               <motion.div key="tela" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
                 <button 
                   onClick={() => { sound.playClick(); setShowExportModal(true); setActivePanel(null); }}
-                  className="w-full bg-[var(--accent-color)] text-white font-black py-4 rounded-2xl shadow-xl shadow-[var(--accent-color)]/30 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 text-sm uppercase tracking-widest"
+                  className="w-full bg-[var(--accent-color)] text-[#fff6e3] font-black py-4 rounded-md border-2 border-[#120a06] shadow-[inset_0_0_0_1px_#f0c46c,0_3px_0_#090503] hover:brightness-110 active:translate-y-0.5 transition-all flex items-center justify-center gap-2 text-sm uppercase tracking-widest"
                 >
                   <Download size={18} /> SALVAR / EXPORTAR
                 </button>
 
                 <div className="flex flex-col gap-3">
-                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                  <div className="text-[10px] font-black text-[#9c8262] uppercase tracking-[0.2em] flex items-center gap-2">
                     <Maximize size={12} /> DIMENSÕES DA FOLHA
                   </div>
                   {/* Standard quick sizes - FREE */}
@@ -213,67 +219,56 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                           setResizeInput({ w: size, h: size });
                           applyResize(size, size);
                         }}
-                        className={`py-2.5 rounded-xl text-[10px] font-black transition-all border ${resizeInput.w === size && resizeInput.h === size ? 'bg-[var(--accent-color)] text-white border-[var(--accent-color)] shadow-lg shadow-[var(--accent-color)]/20' : 'bg-white/5 text-gray-400 border-white/5 hover:bg-white/10 hover:text-white'}`}
+                        className={`py-2.5 rounded-md text-[10px] font-black transition-all border-2 ${resizeInput.w === size && resizeInput.h === size ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]' : 'bg-[#1b120c] text-[#d8c29d] border-[#523722] hover:bg-[#332318] hover:text-[#fff6e3]'}`}
                       >
                         {size}px
                       </button>
                     ))}
                   </div>
-                  {/* Custom size - PRO ONLY */}
-                  {isPro ? (
-                    <>
-                      <div className="flex gap-4 items-center justify-center bg-black/30 p-4 rounded-2xl border border-white/5">
-                        <div className="flex flex-col gap-1.5 w-full">
-                          <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest text-center">Larg.</label>
-                          <input 
-                            type="number" 
-                            value={resizeInput.w} 
-                            onChange={e => setResizeInput({ ...resizeInput, w: Math.min(512, Math.max(1, parseInt(e.target.value) || 1)) })}
-                            onKeyDown={e => { if (e.key === 'Enter') applyResize(resizeInput.w, resizeInput.h); }}
-                            className="w-full bg-black/40 border border-white/10 text-white p-2.5 rounded-xl text-center text-sm font-bold focus:outline-none focus:border-[var(--accent-color)] transition-colors"
-                          />
-                        </div>
-                        <div className="text-gray-600 font-bold text-sm mt-5">×</div>
-                        <div className="flex flex-col gap-1.5 w-full">
-                          <label className="text-[9px] text-gray-500 font-black uppercase tracking-widest text-center">Alt.</label>
-                          <input 
-                            type="number" 
-                            value={resizeInput.h} 
-                            onChange={e => setResizeInput({ ...resizeInput, h: Math.min(512, Math.max(1, parseInt(e.target.value) || 1)) })}
-                            onKeyDown={e => { if (e.key === 'Enter') applyResize(resizeInput.w, resizeInput.h); }}
-                            className="w-full bg-black/40 border border-white/10 text-white p-2.5 rounded-xl text-center text-sm font-bold focus:outline-none focus:border-[var(--accent-color)] transition-colors"
-                          />
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => { sound.playClick(); applyResize(resizeInput.w, resizeInput.h); }}
-                        className="w-full py-3 bg-[var(--accent-color)] text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg shadow-[var(--accent-color)]/20 hover:brightness-110 active:scale-95 transition-all"
-                      >
-                        Aplicar Tamanho
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      onClick={() => setShowUpgradeModal?.(true)}
-                      className="w-full py-3 rounded-xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 bg-white/5 text-yellow-400/70 hover:bg-yellow-400/10 border border-yellow-400/20 transition-all"
-                    >
-                      <Lock size={14} /> Tamanho Personalizado <span className="text-[9px] font-black bg-yellow-400/20 px-2 py-0.5 rounded-full">PRO</span>
-                    </button>
-                  )}
+                  {/* Custom size - FREE para todos */}
+                  <div className="flex gap-4 items-center justify-center bg-[#1b120c] p-4 rounded-md border-2 border-[#523722]">
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <label className="text-[10px] text-[#cbb292] font-bold uppercase tracking-wider text-center">Largura (px)</label>
+                      <input 
+                        type="number" 
+                        value={resizeInput.w} 
+                        onChange={e => setResizeInput({ ...resizeInput, w: Math.min(512, Math.max(1, parseInt(e.target.value) || 1)) })}
+                        onKeyDown={e => { if (e.key === 'Enter') applyResize(resizeInput.w, resizeInput.h); }}
+                        className="w-full bg-[#140d08] border-2 border-[#523722] text-[#f6ead3] p-2.5 rounded text-center text-sm font-bold focus:outline-none focus:border-[#f0c46c] transition-colors"
+                      />
+                    </div>
+                    <div className="text-[#9c8262] font-bold text-sm mt-5">×</div>
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <label className="text-[10px] text-[#cbb292] font-bold uppercase tracking-wider text-center">Altura (px)</label>
+                      <input 
+                        type="number" 
+                        value={resizeInput.h} 
+                        onChange={e => setResizeInput({ ...resizeInput, h: Math.min(512, Math.max(1, parseInt(e.target.value) || 1)) })}
+                        onKeyDown={e => { if (e.key === 'Enter') applyResize(resizeInput.w, resizeInput.h); }}
+                        className="w-full bg-[#140d08] border-2 border-[#523722] text-[#f6ead3] p-2.5 rounded text-center text-sm font-bold focus:outline-none focus:border-[#f0c46c] transition-colors"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => { sound.playClick(); applyResize(resizeInput.w, resizeInput.h); }}
+                    className="w-full py-3 bg-[#2e1f15] hover:bg-[#3b281a] text-[#f5c258] rounded-md border-2 border-[#8b5a2b] font-bold text-xs uppercase tracking-wider shadow-[0_3px_0_#090503] active:translate-y-0.5 transition-all"
+                  >
+                    Aplicar Tamanho Personalizado
+                  </button>
                 </div>
               </motion.div>
             )}
 
             {activeTab === 'ambiente' && (
-              <motion.div key="ambiente" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-8">
+              <motion.div key="ambiente" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
                 
                 {/* --- CENÁRIOS DE FUNDO --- */}
                 <div className="flex flex-col gap-4">
-                  <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Paintbrush size={12} className="text-purple-500" /> AMBIENTE E ILUMINAÇÃO
+                  <span className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-2">
+                    <Paintbrush size={13} className="text-[#f5c258]" /> Cenários & Papel de Parede
                   </span>
 
-                  {/* Botão de Importar Imagem da Galeria como Fundo */}
+                  {/* Botão Rústico de Importar Imagem da Galeria como Fundo */}
                   <div className="flex flex-col gap-2">
                     <input 
                       type="file" 
@@ -282,6 +277,7 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                       accept="image/*" 
                       onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (file) {
                           const reader = new FileReader();
                           reader.onload = (event) => {
@@ -300,106 +296,124 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                         sound.playClick();
                         document.getElementById('bg-file-picker')?.click();
                       }}
-                      className="w-full py-3 px-4 bg-gradient-to-r from-[var(--accent-color)] to-indigo-600 hover:brightness-110 text-white font-black text-xs uppercase tracking-wider rounded-2xl border border-white/20 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-xl cursor-pointer"
+                      className="w-full p-3 bg-[#2a1c13] hover:bg-[#382519] text-[#f6ead3] rounded-md border-2 border-[#8b5a2b] hover:border-[#f0c46c] shadow-[inset_0_1px_0_rgba(245,215,153,0.2),0_3px_0_#090503] active:translate-y-0.5 transition-all flex items-center gap-3.5 text-left cursor-pointer"
                     >
-                      <ImageIcon size={16} />
-                      <span>🖼️ Importar Imagem da Galeria como Fundo</span>
+                      <div className="w-10 h-10 rounded bg-[#1b120c] border-2 border-[#6e4826] flex items-center justify-center shrink-0 text-[#f5c258] overflow-hidden">
+                        {appBackground.startsWith('data:') ? (
+                          <img src={appBackground} alt="Fundo atual" className="w-full h-full object-cover" />
+                        ) : (
+                          <ImageIcon size={20} />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className="block text-xs font-extrabold text-[#f6ead3] tracking-wide">
+                          {appBackground.startsWith('data:') ? 'Trocar Foto de Fundo' : 'Importar Foto da Galeria'}
+                        </span>
+                        <span className="block text-[10px] text-[#cbb292] font-medium mt-0.5">
+                          Use qualquer PNG ou JPG do aparelho como papel de parede
+                        </span>
+                      </div>
                     </button>
+                    {appBackground.startsWith('data:') && (
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          setAppBackground('var(--bg-app)');
+                        }}
+                        className="w-full py-2 bg-[#361614] hover:bg-[#5c201b] text-[#f5b4ad] rounded-md border border-[#8c3b32] text-[10px] font-black uppercase tracking-wider transition-all"
+                      >
+                        Remover Foto de Fundo Importada
+                      </button>
+                    )}
                   </div>
 
+                  {/* Cards com Miniatura Limpa (ZERO letras sobre as imagens) e Título nítido abaixo */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
                     {[
-                      { id: '/bg_pixels/cenario_castelo_fantasia.png', name: '🏰 Castelo Místico' },
-                      { id: '/bg_pixels/cenario_neo_city.png', name: '🌆 Neo City Cyber' },
-                      { id: '/bg_pixels/cenario_floresta_magica.png', name: '🌲 Floresta Encantada' },
-                      { id: '/bg_pixels/cenario_taverna_rpg.png', name: '🍺 Taverna Aconchegante' },
-                      { id: '/bg_pixels/cenario_espaco_nebulosa.png', name: '🌌 Nebulosa Cósmica' },
-                      { id: '/bg_pixels/cenario_montanha_crepusculo.png', name: '⛰️ Picos ao Crepúsculo' },
-                      { id: '/bg_pixels/cenario_vila_pixel.png', name: '🏡 Vila Pixel Art' },
-                      { id: '/bg_pixels/cenario_templo_antigo.png', name: '⛩️ Templo Ancestral' },
-                      { id: '/bg_pixels/pixel_flores_campo.jpg', name: 'Campo de Flores 8-Bit' },
-                      { id: '/bg_pixels/pixel_bar_piano.jpg', name: 'Bar & Piano Jazz 8-Bit' },
+                      { id: '/bg_pixels/cenario_castelo_fantasia.png', name: 'Castelo Místico' },
+                      { id: '/bg_pixels/cenario_neo_city.png', name: 'Neo City Cyber' },
+                      { id: '/bg_pixels/cenario_floresta_magica.png', name: 'Floresta Encantada' },
+                      { id: '/bg_pixels/cenario_taverna_rpg.png', name: 'Taverna Aconchegante' },
+                      { id: '/bg_pixels/cenario_espaco_nebulosa.png', name: 'Nebulosa Cósmica' },
+                      { id: '/bg_pixels/cenario_montanha_crepusculo.png', name: 'Picos ao Crepúsculo' },
+                      { id: '/bg_pixels/cenario_vila_pixel.png', name: 'Vila Pixel Art' },
+                      { id: '/bg_pixels/cenario_templo_antigo.png', name: 'Templo Ancestral' },
+                      { id: '/bg_pixels/pixel_flores_campo.jpg', name: 'Campo de Flores' },
+                      { id: '/bg_pixels/pixel_bar_piano.jpg', name: 'Bar & Piano Jazz' },
                       { id: '/bg_pixels/pixel_quarto_aconchegante.jpg', name: 'Quarto Aconchegante' },
-                      { id: '/bg_pixels/pixel_lago_estrelado.jpg', name: 'Lago Estrelado 8-Bit' },
-                      { id: '/bg_pixels/pixel_jardim_japones.jpg', name: 'Jardim Japonês 8-Bit' },
-                      { id: '/bg_pixels/pixel_praia_por_do_sol.jpg', name: 'Praia ao Pôr do Sol' },
-                      { id: '/bg_pixels/pixel_floresta_nevoa.jpg', name: 'Floresta com Névoa' },
-                      { id: '/bg_pixels/pixel_cafe_retro.jpg', name: 'Café Retrô 8-Bit' },
-                      { id: '/bg_pixels/pixel_cyberpunk_chuva.jpg', name: 'Cyberpunk na Chuva' },
-                      { id: '/bg_pixels/pixel_cabana_aconchegante.jpg', name: 'Cabana de Madeira' },
-                      { id: '/bg_pixels/pixel_parque_outono.jpg', name: 'Parque no Outono' },
-                      { id: '/bg_pixels/pixel_terraco_por_do_sol.jpg', name: 'Terraço ao Pôr do Sol' },
+                      { id: '/bg_pixels/pixel_lago_estrelado.jpg', name: 'Lago Estrelado' },
+                      { id: '/bg_pixels/pixel_jardim_japones.jpg', name: 'Jardim Japonês' },
+                      { id: '/bg_pixels/pixel_praia_por_do_sol.jpg', name: 'Praia Pôr do Sol' },
+                      { id: '/bg_pixels/pixel_floresta_nevoa.jpg', name: 'Floresta Névoa' },
+                      { id: '/bg_pixels/pixel_cafe_retro.jpg', name: 'Café Retrô' },
+                      { id: '/bg_pixels/pixel_cyberpunk_chuva.jpg', name: 'Chuva Noturna' },
+                      { id: '/bg_pixels/pixel_cabana_aconchegante.jpg', name: 'Cabana Madeira' },
+                      { id: '/bg_pixels/pixel_parque_outono.jpg', name: 'Parque Outono' },
+                      { id: '/bg_pixels/pixel_terraco_por_do_sol.jpg', name: 'Terraço Sol' },
                       { id: '/bg_pixels/pixel_estacao_espacial.jpg', name: 'Estação Espacial' },
-                      { id: 'linear-gradient(to bottom, #0d0d15, #050508)', name: 'Escuro Estúdio' },
-                      { id: 'linear-gradient(to bottom, #4a148c, #000000)', name: 'Degradê Roxo' },
-                      { id: 'linear-gradient(to bottom, #0d1b2a, #000000)', name: 'Azul Escuro' },
-                      { id: 'linear-gradient(to bottom, #ff5e62, #ff9966)', name: 'Pôr do Sol' },
-                      { id: 'linear-gradient(to bottom, #2c3e50, #000000)', name: 'Noite Estelar' },
-                      { id: 'linear-gradient(to bottom, #8e44ad, #3498db)', name: 'Aurora Boreal' },
-                    ].map((bg, idx) => {
-                      const isBgPro = false;
-                      const isLocked = false;
+                      { id: 'linear-gradient(to bottom, #140e0a, #090604)', name: 'Oficina Escura' },
+                      { id: 'linear-gradient(to bottom, #2c1e14, #120b07)', name: 'Madeira Nobre' },
+                      { id: 'linear-gradient(to bottom, #16232e, #0a1017)', name: 'Azul Noturno' },
+                      { id: 'linear-gradient(to bottom, #4a1c17, #1a0b09)', name: 'Brasa & Couro' },
+                      { id: 'linear-gradient(to bottom, #1b2e22, #0b140e)', name: 'Bosque Verde' },
+                    ].map((bg) => {
                       const isImage = bg.id.startsWith('/') || bg.id.startsWith('http') || bg.id.startsWith('data:');
+                      const isSelected = appBackground === bg.id;
                       
                       return (
                         <button
                           key={bg.id}
                           onClick={() => { 
                             sound.playClick(); 
-                            if (isLocked) {
-                              setPreviousAppBackground(appBackground);
-                              setAppBackground(bg.id);
-                              setActivePanel(null);
-                              setIsPreviewMode(true);
-                            } else {
-                              setAppBackground(bg.id);
-                            }
+                            setAppBackground(bg.id);
                           }}
-                          className={`relative h-16 rounded-2xl overflow-hidden border-2 transition-all ${appBackground === bg.id ? 'border-[var(--accent-color)] shadow-xl shadow-[var(--accent-color)]/30 scale-[1.05]' : 'border-transparent hover:border-white/20'}`}
+                          className={`flex flex-col rounded-md overflow-hidden border-2 transition-all text-left bg-[#1b120c] ${
+                            isSelected
+                              ? 'border-[#f0c46c] ring-1 ring-[#f5c258]'
+                              : 'border-[#523722] hover:border-[#8b5a2b]'
+                          }`}
                         >
                           <div 
-                            className="absolute inset-0 bg-cover bg-center" 
+                            className="w-full h-16 sm:h-20 bg-cover bg-center" 
                             style={{ backgroundImage: isImage ? `url('${bg.id}')` : bg.id }} 
                           />
-                          <div className="absolute inset-0 bg-black/40" />
-                          <div className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white uppercase drop-shadow-md px-1 text-center">{bg.name}</div>
-                          {isLocked && (
-                            <div className="absolute top-1 right-1 bg-black/60 p-1 rounded-full">
-                              <Lock size={10} className="text-yellow-400" />
-                            </div>
-                          )}
+                          <div className={`px-2 py-1.5 border-t border-[#3d281a] w-full ${isSelected ? 'bg-[#362417]' : 'bg-[#1b120c]'}`}>
+                            <span className={`block text-[10px] font-bold truncate ${isSelected ? 'text-[#f5c258]' : 'text-[#e8d5b7]'}`}>
+                              {bg.name}
+                            </span>
+                          </div>
                         </button>
                       );
                     })}
                   </div>
 
                   {/* Blur */}
-                  <div className="space-y-3 pt-2">
+                  <div className="space-y-2 pt-2 bg-[#1b120c] p-3 rounded-md border-2 border-[#523722]">
                     <div className="flex justify-between items-center">
-                      <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Desfoque</span>
-                      <span className="text-[10px] font-black text-[var(--accent-color)]">{bgBlur}px</span>
+                      <span className="text-[11px] font-bold text-[#d8c29d]">Desfoque do Fundo</span>
+                      <span className="text-[11px] font-bold text-[#f5c258]">{bgBlur}px</span>
                     </div>
                     <input 
                       type="range" 
                       min="0" max="40" step="1"
                       value={bgBlur} 
                       onChange={(e) => setBgBlur(parseInt(e.target.value))}
-                      className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[var(--accent-color)]"
+                      className="w-full h-1.5 bg-[#140d08] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
                     />
                   </div>
 
                   {/* Brightness */}
-                  <div className="space-y-3">
+                  <div className="space-y-2 bg-[#1b120c] p-3 rounded-md border-2 border-[#523722]">
                     <div className="flex justify-between items-center">
-                      <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Brilho</span>
-                      <span className="text-[10px] font-black text-[var(--accent-color)]">{Math.round(bgBrightness * 100)}%</span>
+                      <span className="text-[11px] font-bold text-[#d8c29d]">Brilho do Fundo</span>
+                      <span className="text-[11px] font-bold text-[#f5c258]">{Math.round(bgBrightness * 100)}%</span>
                     </div>
                     <input 
                       type="range" 
                       min="0.1" max="2" step="0.05"
                       value={bgBrightness} 
                       onChange={(e) => setBgBrightness(parseFloat(e.target.value))}
-                      className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[var(--accent-color)]"
+                      className="w-full h-1.5 bg-[#140d08] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
                     />
                   </div>
                 </div>
@@ -409,26 +423,26 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
             {activeTab === 'controles' && (
               <motion.div key="controles" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
                 <div className="flex flex-col gap-3">
-                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Smartphone size={12} /> ERGONOMIA & TOQUE MOBILE
+                  <div className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-2">
+                    <Smartphone size={13} className="text-[#f5c258]" /> Ergonomia & Toque Mobile
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between p-4 bg-[#1b120c] rounded-md border-2 border-[#523722]">
                       <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white uppercase">Zona de Alcance dos Polegares</span>
-                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Alinha ferramentas ao alcance inferior</span>
+                        <span className="text-xs font-bold text-[#f6ead3]">Zona de Alcance dos Polegares</span>
+                        <span className="text-[10px] text-[#9c8262] font-medium mt-0.5">Alinha ferramentas ao alcance inferior</span>
                       </div>
-                      <div className="px-2.5 py-1 bg-green-500/20 text-green-400 rounded-lg text-[10px] font-black">
+                      <div className="px-2.5 py-1 bg-[#163a24] border border-[#2f6f44] text-[#86efac] rounded text-[10px] font-bold">
                         ATIVO
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                    <div className="flex items-center justify-between p-4 bg-[#1b120c] rounded-md border-2 border-[#523722]">
                       <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white uppercase">Prevenção de Toques Acidentais</span>
-                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Rejeição de palma e toque na borda</span>
+                        <span className="text-xs font-bold text-[#f6ead3]">Prevenção de Toques Acidentais</span>
+                        <span className="text-[10px] text-[#9c8262] font-medium mt-0.5">Rejeição de palma e toque na borda</span>
                       </div>
-                      <div className="px-2.5 py-1 bg-blue-500/20 text-blue-400 rounded-lg text-[10px] font-black">
+                      <div className="px-2.5 py-1 bg-[#362417] border border-[#8b5a2b] text-[#f5c258] rounded text-[10px] font-bold">
                         OTIMIZADO
                       </div>
                     </div>
@@ -440,47 +454,45 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
             {activeTab === 'ia' && (
               <motion.div key="ia" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
                 <div className="flex flex-col gap-3">
-                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Sparkles size={12} className="text-amber-400" /> HABILIDADES & SKILLS DE IA
+                  <div className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-2">
+                    <Sparkles size={13} className="text-[#f5c258]" /> Assistente Inteligente de Pixel Art
                   </div>
 
                   <div className="space-y-3">
                     {/* Auto Shading */}
-                    <div className="flex items-center justify-between p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/5 rounded-2xl border border-amber-500/20">
-                      <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white uppercase flex items-center gap-1.5">
-                          <Wand2 size={13} className="text-amber-400" /> Auto-Shading Inteligente (Hue Shift)
+                    <div className="flex items-center justify-between p-4 bg-[#1b120c] rounded-md border-2 border-[#523722]">
+                      <div className="flex flex-col pr-3">
+                        <span className="text-xs font-bold text-[#f6ead3] flex items-center gap-1.5">
+                          <Wand2 size={14} className="text-[#f5c258]" /> Auto-Shading Inteligente
                         </span>
-                        <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
-                          Gera sombras frias e luzes quentes automáticas
+                        <span className="text-[10px] text-[#9c8262] font-medium mt-0.5">
+                          Gera sombras frias e luzes quentes automaticamente
                         </span>
                       </div>
                       {setAutoShadingActive && (
                         <button
                           onClick={() => { sound.playClick(); setAutoShadingActive(!autoShadingActive); }}
-                          className={`w-12 h-6 rounded-full p-1 transition-all ${autoShadingActive ? 'bg-amber-500' : 'bg-gray-700'}`}
+                          className={`w-12 h-6 rounded p-1 border border-[#120a06] transition-all shrink-0 ${autoShadingActive ? 'bg-[var(--accent-color)]' : 'bg-[#38271c]'}`}
                         >
-                          <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${autoShadingActive ? 'translate-x-6' : 'translate-x-0'}`} />
+                          <div className={`w-4 h-3.5 bg-[#f6ead3] rounded-[2px] border border-[#120a06] transition-transform duration-200 ${autoShadingActive ? 'translate-x-6' : 'translate-x-0'}`} />
                         </button>
                       )}
                     </div>
 
                     {/* Pixel Cleaner */}
-                    <div className="flex flex-col p-4 bg-gradient-to-r from-indigo-500/10 to-blue-500/5 rounded-2xl border border-indigo-500/20 gap-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex flex-col">
-                          <span className="text-xs font-bold text-white uppercase">Limpeza de Jaggies (Anti-Escada)</span>
-                          <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest">
-                            Remove cantos duplicados para uma pixel art polida
-                          </span>
-                        </div>
+                    <div className="flex flex-col p-4 bg-[#1b120c] rounded-md border-2 border-[#523722] gap-3">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-[#f6ead3]">Limpeza de Jaggies (Anti-Escada)</span>
+                        <span className="text-[10px] text-[#9c8262] font-medium mt-0.5">
+                          Remove cantos duplicados para deixar os traços perfeitos
+                        </span>
                       </div>
                       <button
                         onClick={() => {
                           sound.playClick();
                           if (onCleanJaggies) onCleanJaggies();
                         }}
-                        className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black rounded-xl uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 active:scale-95"
+                        className="w-full py-2.5 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] text-xs font-bold rounded-md border-2 border-[#f0c46c] uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-[0_3px_0_#090503] active:translate-y-0.5"
                       >
                         <Sparkles size={14} /> Executar Limpeza Inteligente
                       </button>
@@ -493,124 +505,124 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
             {activeTab === 'sistema' && (
               <motion.div key="sistema" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
                 <div className="flex flex-col gap-3">
-                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Monitor size={12} /> INTERFACE
+                  <div className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-2">
+                    <Monitor size={13} className="text-[#f5c258]" /> Interface do Editor
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex flex-col p-4 bg-black/30 rounded-2xl border border-white/5 gap-3">
+                  <div className="space-y-3">
+                    <div className="flex flex-col p-4 bg-[#1b120c] rounded-md border-2 border-[#523722] gap-3">
                       <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white uppercase">Modelo de Layout da Área de Desenho</span>
-                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-2">Mude a disposição e organização dos botões</span>
+                        <span className="text-xs font-bold text-[#f6ead3]">Modelo de Layout</span>
+                        <span className="text-[10px] text-[#9c8262] font-medium mt-0.5">Escolha a disposição das barras e botões</span>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {[
-                          { id: 'classic', label: 'Clássico', desc: 'Layout padrão' },
-                          { id: 'modern', label: 'Moderno', desc: 'Cantos curvos' },
-                          { id: 'minimal', label: 'Minimalista', desc: 'Foco na tela' }
+                          { id: 'classic', label: 'Clássico', desc: 'Padrão' },
+                          { id: 'modern', label: 'Moderno', desc: 'Equilibrado' },
+                          { id: 'minimal', label: 'Minimal', desc: 'Foco na tela' }
                         ].map((m) => (
                           <button
                             key={m.id}
                             onClick={() => { sound.playClick(); setLayoutMode(m.id as any); }}
-                            className={`py-3 px-1 rounded-xl text-[10px] font-black border transition-all text-center flex flex-col gap-0.5 justify-center ${
+                            className={`py-2.5 px-1.5 rounded-md text-xs font-bold border-2 transition-all text-center flex flex-col gap-0.5 justify-center ${
                               layoutMode === m.id 
-                                ? 'bg-[var(--accent-color)] text-white border-[var(--accent-color)] shadow-lg shadow-[var(--accent-color)]/20 scale-105' 
-                                : 'bg-white/5 text-gray-400 border-white/5 hover:bg-white/10 hover:text-white'
+                                ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]' 
+                                : 'bg-[#241811] text-[#d8c29d] border-[#523722] hover:bg-[#332318] hover:text-[#fff6e3]'
                             }`}
                           >
                             <span>{m.label}</span>
-                            <span className="text-[7px] opacity-60 font-bold uppercase tracking-tight">{m.desc}</span>
+                            <span className="text-[9px] opacity-75 font-normal">{m.desc}</span>
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="flex flex-col p-4 bg-black/30 rounded-2xl border border-white/5 gap-3">
+                    <div className="flex flex-col p-4 bg-[#1b120c] rounded-md border-2 border-[#523722] gap-3">
                       <div className="flex items-center justify-between">
                         <div className="flex flex-col">
-                          <span className="text-xs font-bold text-white uppercase">Tamanho da Interface</span>
-                          <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Aumentar ícones ({uiScale.toFixed(1)}x)</span>
+                          <span className="text-xs font-bold text-[#f6ead3]">Tamanho da Interface</span>
+                          <span className="text-[10px] text-[#9c8262] font-medium">Escala dos botões ({uiScale.toFixed(1)}x)</span>
                         </div>
-                        <ZoomIn size={18} className="text-gray-400" />
+                        <ZoomIn size={18} className="text-[#f5c258]" />
                       </div>
                       <input 
                         type="range" 
                         min="0.5" max="3.0" step="0.1" 
                         value={uiScale} 
                         onChange={(e) => setUiScale(parseFloat(e.target.value))}
-                        className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-[var(--accent-color)]"
+                        className="w-full h-1.5 bg-[#140d08] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
                       />
                     </div>
 
-                    <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                    <div className="flex items-center justify-between p-4 bg-[#1b120c] rounded-md border-2 border-[#523722]">
                       <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white uppercase">Menu de Ocultar UI</span>
-                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Mostrar botão de visibilidade</span>
+                        <span className="text-xs font-bold text-[#f6ead3]">Botão de Ocultar UI</span>
+                        <span className="text-[10px] text-[#9c8262] font-medium">Mostrar olhinho para limpar a tela</span>
                       </div>
                       <button
                         onClick={() => { sound.playClick(); setShowUiToggle(!showUiToggle); }}
-                        className={`w-12 h-6 rounded-full p-1 transition-all ${showUiToggle ? 'bg-[var(--accent-color)]' : 'bg-gray-700'}`}
+                        className={`w-12 h-6 rounded p-1 border border-[#120a06] transition-all ${showUiToggle ? 'bg-[var(--accent-color)]' : 'bg-[#38271c]'}`}
                       >
-                        <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${showUiToggle ? 'translate-x-6' : 'translate-x-0'}`} />
+                        <div className={`w-4 h-3.5 bg-[#f6ead3] rounded-[2px] border border-[#120a06] transition-transform duration-200 ${showUiToggle ? 'translate-x-6' : 'translate-x-0'}`} />
                       </button>
                     </div>
                   </div>
                 </div>
 
                 {/* Desktop Mode Toggle */}
-                <div className="flex flex-col gap-3 pt-4 border-t border-white/5">
-                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Laptop size={12} /> MODO PROFISSIONAL
+                <div className="flex flex-col gap-3 pt-4 border-t border-[#523722]">
+                  <div className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-2">
+                    <Laptop size={13} className="text-[#f5c258]" /> Modo Computador
                   </div>
-                  <div className="flex flex-col p-4 bg-gradient-to-br from-blue-500/10 to-indigo-500/5 rounded-2xl border border-blue-500/20 gap-3">
+                  <div className="flex flex-col p-4 bg-[#1b120c] rounded-md border-2 border-[#523722] gap-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-blue-500/20 rounded-xl flex items-center justify-center">
-                          <MonitorUp size={20} className="text-blue-400" />
+                        <div className="w-10 h-10 bg-[#362417] border border-[#8b5a2b] rounded flex items-center justify-center">
+                          <MonitorUp size={20} className="text-[#f5c258]" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-xs font-bold text-white uppercase">Modo Desktop</span>
-                          <span className="text-[9px] text-blue-300/70 font-bold uppercase tracking-widest">Interface profissional estilo Photoshop</span>
+                          <span className="text-xs font-bold text-[#f6ead3]">Modo Desktop</span>
+                          <span className="text-[10px] text-[#9c8262] font-medium">Interface completa com painéis fixos</span>
                         </div>
                       </div>
                       {setDesktopMode && (
                         <button
                           onClick={() => { sound.playClick(); setDesktopMode(!desktopMode); setActivePanel(null); }}
-                          className={`w-12 h-6 rounded-full p-1 transition-all ${desktopMode ? 'bg-blue-500 shadow-lg shadow-blue-500/30' : 'bg-gray-700'}`}
+                          className={`w-12 h-6 rounded p-1 border border-[#120a06] transition-all ${desktopMode ? 'bg-[var(--accent-color)]' : 'bg-[#38271c]'}`}
                         >
-                          <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${desktopMode ? 'translate-x-6' : 'translate-x-0'}`} />
+                          <div className={`w-4 h-3.5 bg-[#f6ead3] rounded-[2px] border border-[#120a06] transition-transform duration-200 ${desktopMode ? 'translate-x-6' : 'translate-x-0'}`} />
                         </button>
                       )}
                     </div>
-                    <p className="text-[9px] text-gray-400 leading-relaxed">
-                      Ativa barras de menu, painel de ferramentas vertical, propriedades rápidas e painéis laterais organizados em abas. Ideal para telas grandes.
+                    <p className="text-[10px] text-[#9c8262] leading-relaxed">
+                      Ativa barra de menu, ferramentas verticais fixas e painel lateral de camadas/histórico. Ideal para telas grandes.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-3 pt-4 border-t border-white/5">
-                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Volume2 size={12} /> ÁUDIO
+                <div className="flex flex-col gap-3 pt-4 border-t border-[#523722]">
+                  <div className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-2">
+                    <Volume2 size={13} className="text-[#f5c258]" /> Áudio
                   </div>
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between p-4 bg-black/30 rounded-2xl border border-white/5">
+                    <div className="flex items-center justify-between p-4 bg-[#1b120c] rounded-md border-2 border-[#523722]">
                       <div className="flex flex-col">
-                        <span className="text-xs font-bold text-white uppercase">Música Ambiente</span>
-                        <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Lo-Fi Relaxante</span>
+                        <span className="text-xs font-bold text-[#f6ead3]">Música de Fundo</span>
+                        <span className="text-[10px] text-[#9c8262] font-medium">Trilhas Café Swing completas em sequência</span>
                       </div>
                       <button
                         onClick={() => { sound.playClick(); toggleBgm(); }}
-                        className={`w-12 h-6 rounded-full p-1 transition-all ${bgmEnabled ? 'bg-green-500' : 'bg-gray-700'}`}
+                        className={`w-12 h-6 rounded p-1 border border-[#120a06] transition-all ${bgmEnabled ? 'bg-[#4e9458]' : 'bg-[#38271c]'}`}
                       >
-                        <div className={`w-4 h-4 bg-white rounded-full transition-transform duration-300 ${bgmEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                        <div className={`w-4 h-3.5 bg-[#f6ead3] rounded-[2px] border border-[#120a06] transition-transform duration-300 ${bgmEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
                       </button>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-white/5">
+                <div className="pt-4 border-t border-[#523722]">
                   <button 
                     onClick={() => { sound.playClick(); setShowTutorials(true); setActivePanel(null); }}
-                    className="w-full bg-white/5 text-gray-400 hover:text-white font-bold py-4 rounded-2xl border border-white/5 transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-widest"
+                    className="w-full bg-[#1b120c] text-[#d8c29d] hover:text-[#fff6e3] hover:bg-[#332318] font-bold py-4 rounded-md border-2 border-[#523722] transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-widest"
                   >
                     <BookOpen size={18} /> MANUAL DO USUÁRIO
                   </button>
@@ -620,12 +632,12 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
 
             {activeTab === 'atalhos' && (
               <motion.div key="atalhos" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} className="space-y-6">
-                <div className="flex items-center justify-between bg-black/30 p-4 rounded-2xl border border-white/5">
+                <div className="flex items-center justify-between bg-[#1b120c] p-4 rounded-md border-2 border-[#523722]">
                   <div>
-                    <h3 className="text-xs font-black uppercase text-white tracking-wider flex items-center gap-2">
-                      <Keyboard size={16} className="text-[var(--accent-color)]" /> Atalhos do Teclado (PC)
+                    <h3 className="text-xs font-black uppercase text-[#f6ead3] tracking-wider flex items-center gap-2">
+                      <Keyboard size={16} className="text-[#f5c258]" /> Atalhos do Teclado (PC)
                     </h3>
-                    <p className="text-[9px] text-gray-400 font-bold uppercase mt-0.5">Clique em qualquer atalho para alterar a tecla</p>
+                    <p className="text-[9px] text-[#9c8262] font-bold uppercase mt-0.5">Clique em qualquer atalho para alterar a tecla</p>
                   </div>
                   {setShortcuts && (
                     <button
@@ -634,7 +646,7 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                         setShortcuts(defaultShortcuts);
                         localStorage.removeItem('pixel_shortcuts');
                       }}
-                      className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white text-[10px] font-bold rounded-xl transition-all border border-white/5 flex items-center gap-1.5"
+                      className="px-3 py-1.5 bg-[#2a1d14] hover:bg-[#38271c] text-[#d8c29d] hover:text-[#fff6e3] text-[10px] font-bold rounded border border-[#523722] transition-all flex items-center gap-1.5"
                       title="Restaurar Atalhos Padrão"
                     >
                       <RotateCcw size={12} /> Resetar
@@ -645,7 +657,7 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                 <div className="space-y-5">
                   {shortcutCategories.map(cat => (
                     <div key={cat.name} className="space-y-2">
-                      <div className="text-[9px] font-black text-gray-500 uppercase tracking-[0.2em]">{cat.name}</div>
+                      <div className="text-[9px] font-black text-[#9c8262] uppercase tracking-[0.2em]">{cat.name}</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {cat.keys.map(keyId => {
                           const isConfiguring = shortcutConfigMode === keyId;
@@ -659,17 +671,17 @@ export const AjustesPanel: React.FC<AjustesPanelProps> = ({
                                   setShortcutConfigMode(isConfiguring ? null : keyId);
                                 }
                               }}
-                              className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                              className={`p-3 rounded-md border-2 flex items-center justify-between cursor-pointer transition-all ${
                                 isConfiguring 
-                                  ? 'bg-[var(--accent-color)]/20 border-[var(--accent-color)] animate-pulse' 
-                                  : 'bg-black/20 hover:bg-white/5 border-white/5 hover:border-white/10'
+                                  ? 'bg-[#362417] border-[#f0c46c]' 
+                                  : 'bg-[#1b120c] hover:bg-[#2a1d14] border-[#523722] hover:border-[#8b5a2b]'
                               }`}
                             >
-                              <span className="text-[11px] font-bold text-white/90">{shortcutLabels[keyId] || keyId}</span>
-                              <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                              <span className="text-[11px] font-bold text-[#f6ead3]">{shortcutLabels[keyId] || keyId}</span>
+                              <span className={`px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-wider border ${
                                 isConfiguring
-                                  ? 'bg-[var(--accent-color)] text-white'
-                                  : 'bg-white/10 text-amber-300 border border-white/10'
+                                  ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c]'
+                                  : 'bg-[#2a1d14] text-[#f5c258] border-[#523722]'
                               }`}>
                                 {isConfiguring ? 'Pressione Tecla...' : currentKey.toUpperCase()}
                               </span>

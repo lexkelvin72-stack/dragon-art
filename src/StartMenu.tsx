@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Trash2, Plus, Download, Palette, Settings, HelpCircle, X, PlayCircle, BookOpen, Pencil, Layers as LayersIcon, Film, Play, Copy, Sun, Check, Star, Image as ImageIcon, FileImage, User, Home, LogOut, Shield, Award, Mail, Lock, Eye, EyeOff, ChevronRight, Share2, RefreshCw, ArrowRight, Send, ArrowLeft, Instagram, MessageSquare, ExternalLink, Sparkles, ZoomIn } from 'lucide-react';
+import { Trash2, Plus, Download, Palette, Settings, HelpCircle, X, PlayCircle, BookOpen, Pencil, Layers as LayersIcon, Film, Play, Copy, Sun, Check, Star, Image as ImageIcon, FileImage, User, Home, LogOut, Shield, Award, Mail, Lock, Eye, EyeOff, ChevronRight, Share2, RefreshCw, ArrowRight, Send, ArrowLeft, Instagram, MessageSquare, ExternalLink, Sparkles, ZoomIn, Search, Box } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -8,15 +8,20 @@ import { Toast } from '@capacitor/toast';
 import GIF from 'gif.js';
 import { sound } from './sound';
 import { ProjectConfig } from './types';
-import { themes, applyTheme, FREE_THEME_IDS } from './theme';
+import { themes, applyTheme } from './theme';
 import type { Theme } from './theme';
 import { generateId, getAvatarFallback } from './utils';
 
 
 import { CONFIG } from './config';
 import OnboardingTutorial from './components/OnboardingTutorial';
-import { EbookModal, EBOOK_CHAPTERS } from './components/EbookModal';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { DrawingTipsModal } from './components/DrawingTipsModal';
+import { PixelaModal } from './pixela/PixelaModal';
+import { VoxelStudioModal } from './voxel3d/VoxelStudioModal';
+import { VoxelPreviewStage, type VoxelPresetKey } from './voxel3d/VoxelPreviewStage';
+import { getAll as getPixelaDrawings, DIFF_LABEL as PIXELA_DIFF_LABEL } from './pixela/lib/catalog';
+import { Thumb as PixelaThumb } from './pixela/components/ui';
+import { authService } from './services/authService';
 
 
 export interface SavedAccountItem {
@@ -36,11 +41,47 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   const [customHeight, setCustomHeight] = useState(16);
   const [isCustom, setIsCustom] = useState(false);
   const [savedProjects, setSavedProjects] = useState<ProjectConfig[]>([]);
+  const [trashedProjects, setTrashedProjects] = useState<(ProjectConfig & { deletedAt: number })[]>(() => {
+    try {
+      const raw = localStorage.getItem('dragonart_project_trash');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showProjectTrash, setShowProjectTrash] = useState(false);
+  const [showProjectTrashTip, setShowProjectTrashTip] = useState(false);
+
+  const persistTrash = (items: (ProjectConfig & { deletedAt: number })[]) => {
+    const prevLen = trashedProjects.length;
+    setTrashedProjects(items);
+    if (items.length > prevLen && !localStorage.getItem('dragonart_trash_tip_start_seen')) {
+      localStorage.setItem('dragonart_trash_tip_start_seen', '1');
+      setShowProjectTrashTip(true);
+    }
+    try {
+      localStorage.setItem('dragonart_project_trash', JSON.stringify(items.slice(0, 30)));
+    } catch {}
+  };
   const [activeTab, setActiveTab] = useState<'home' | 'profile'>('home');
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [profileName, setProfileName] = useState(() => localStorage.getItem('pixel_profile_name') || 'Artista Pixel');
   const [profileImage, setProfileImage] = useState<string | null>(() => localStorage.getItem('pixel_profile_image') || null);
-  const [showEbookModal, setShowEbookModal] = useState(false);
+  const [showPaintingsModal, setShowPaintingsModal] = useState(false);
+  const [showVoxelStudio, setShowVoxelStudio] = useState(false);
+  const [voxelPreset, setVoxelPreset] = useState<VoxelPresetKey>('warrior');
+  const [selectedPaintingId, setSelectedPaintingId] = useState<string | null>(null);
+  const [paintingPreviewIdx, setPaintingPreviewIdx] = useState(0);
+  const pixelaAll = React.useMemo(() => getPixelaDrawings(), []);
+  const pixelaShowcase = React.useMemo(() => pixelaAll.slice(0, 28), [pixelaAll]);
+
+  useEffect(() => {
+    if (activeTab !== 'home' || pixelaShowcase.length === 0) return;
+    const timer = setInterval(() => {
+      setPaintingPreviewIdx((prev) => (prev + 1) % pixelaShowcase.length);
+    }, 2200);
+    return () => clearInterval(timer);
+  }, [activeTab, pixelaShowcase.length]);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -109,22 +150,21 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
 
     setIsChangingPassword(true);
     try {
-      if (supabase) {
-        const { error } = await supabase.auth.updateUser({ password: newPassword });
-        if (error && !error.message?.includes('session')) {
-          throw error;
-        }
-      }
+      await authService.updatePassword(newPassword);
       
-      const currentEmail = session?.user?.email || localStorage.getItem('pixel_user_email') || 'suaconta@wyrmpixel.app';
-      setSavedAccounts(prev => prev.map(acc => {
-        if (acc.email === currentEmail) {
-          return { ...acc, password: newPassword };
-        }
-        return acc;
-      }));
+      const currentEmail = session?.user?.email || localStorage.getItem('pixel_user_email') || '';
+      setSavedAccounts(prev => {
+        const updated = prev.map(acc => {
+          if (acc.email.toLowerCase() === currentEmail.toLowerCase()) {
+            return { ...acc, password: newPassword };
+          }
+          return acc;
+        });
+        localStorage.setItem('pixel_saved_accounts', JSON.stringify(updated));
+        return updated;
+      });
 
-      setPasswordChangeSuccess('Senha alterada com sucesso! 🔒✨');
+      setPasswordChangeSuccess('Senha alterada e salva no banco de dados! 🔒✨');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
@@ -135,7 +175,15 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   };
 
   const [session, setSession] = useState<any | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>(() => {
+    try {
+      const saved = localStorage.getItem('pixel_saved_accounts');
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) && parsed.length > 0 ? 'login' : 'register';
+    } catch {
+      return 'register';
+    }
+  });
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showAuthPassword, setShowAuthPassword] = useState(false);
@@ -146,13 +194,7 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);  
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
-  const [isPro, setIsPro] = useState(() => {
-    return localStorage.getItem('wyrm_is_pro') === 'true' || 
-           localStorage.getItem('pixel_is_pro') === 'true';
-  });
-  const [showProModal, setShowProModal] = useState(false);
-  const [selectedFeatureNotice, setSelectedFeatureNotice] = useState<string | null>(null);
-  const plansSectionRef = useRef<HTMLDivElement>(null);
+  const isPro = true; // App 100% Gratuito (Free)
   const [previewTheme, setPreviewTheme] = useState<Theme | null>(null);
   const [projectGridSize, setProjectGridSize] = useState(() => {
     const saved = localStorage.getItem('pixel_grid_size');
@@ -163,20 +205,23 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     localStorage.setItem('pixel_grid_size', projectGridSize.toString());
   }, [projectGridSize]);
   const carouselImages = [
-    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_1.jpg`, title: 'Gatinhos ao Sol' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_2.jpg`, title: 'Riacho Místico 2K' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_3.jpg`, title: 'Guerreiro na Planície' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}arts/dragon_art_4.jpg`, title: 'Guardião das Ruínas' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}63b2de4429b84bb6e1cc632f2b8b9361.webp`, title: 'Cyber Dragon' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}d8395ee034cea71454588d9427dfcbcd.gif`, title: 'Cenário Animado' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}e4278f35dfc32b3970459ea2e25e066e.gif`, title: 'Mundo Retrô' },
-    { url: `${(import.meta as any).env?.BASE_URL || './'}eac26181f6a03a98c7828992be7e346a.gif`, title: 'Universo Pixel' }
+    { url: '/arts/dragon_art_1.jpg', title: 'Gatinhos ao Sol' },
+    { url: '/arts/dragon_art_2.jpg', title: 'Riacho Místico 2K' },
+    { url: '/arts/dragon_art_3.jpg', title: 'Guerreiro na Planície' },
+    { url: '/arts/dragon_art_4.jpg', title: 'Guardião das Ruínas' },
+    { url: '/63b2de4429b84bb6e1cc632f2b8b9361.webp', title: 'Cyber Dragon' },
+    { url: '/d8395ee034cea71454588d9427dfcbcd.gif', title: 'Cenário Animado' },
+    { url: '/e4278f35dfc32b3970459ea2e25e066e.gif', title: 'Mundo Retrô' },
+    { url: '/eac26181f6a03a98c7828992be7e346a.gif', title: 'Universo Pixel' }
   ];
   
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const isLongPress = useRef(false);
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [projectSearch, setProjectSearch] = useState('');
+  const [projectFilter, setProjectFilter] = useState<'all' | 'animated' | 'static'>('all');
+  const [renamingProject, setRenamingProject] = useState<{ id: string; name: string } | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showTutorials, setShowTutorials] = useState(false);
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
@@ -194,9 +239,9 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   };
 
   const shortcutLabels: Record<string, string> = {
-    pencil: 'LÃ¡pis', eraser: 'Borracha', fill: 'Balde', picker: 'Conta-gotas',
-    shape: 'Formas', select: 'SeleÃ§Ã£o', hand: 'Mover (MÃ£o)', text: 'Texto',
-    undo: 'Desfazer (Ctrl+)', redo: 'Refazer (Ctrl+)', grid: 'Malha', play: 'AnimaÃ§Ã£o',
+    pencil: 'Lápis', eraser: 'Borracha', fill: 'Balde', picker: 'Conta-gotas',
+    shape: 'Formas', select: 'Seleção', hand: 'Mover (Mão)', text: 'Texto',
+    undo: 'Desfazer (Ctrl+)', redo: 'Refazer (Ctrl+)', grid: 'Malha', play: 'Animação',
     clear: 'Limpar Camada', sound: 'Mutar/Desmutar Som',
     zoomIn: 'Zoom +', zoomOut: 'Zoom -', resetView: 'Resetar Zoom',
     save: 'Salvar Projeto', newFrame: 'Novo Frame',
@@ -204,8 +249,8 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
 
   const shortcutCategories = [
     { name: 'Ferramentas', keys: ['pencil', 'eraser', 'fill', 'picker', 'shape', 'select', 'hand', 'text'] },
-    { name: 'EdiÃ§Ã£o', keys: ['undo', 'redo', 'clear', 'newFrame'] },
-    { name: 'VisualizaÃ§Ã£o', keys: ['grid', 'play', 'zoomIn', 'zoomOut', 'resetView'] },
+    { name: 'Edição', keys: ['undo', 'redo', 'clear', 'newFrame'] },
+    { name: 'Visualização', keys: ['grid', 'play', 'zoomIn', 'zoomOut', 'resetView'] },
     { name: 'Sistema', keys: ['save', 'sound'] },
   ];
 
@@ -370,6 +415,25 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
         }
       });
 
+      // Check emergency crash recovery slot
+      const recoveryStr = localStorage.getItem('pixel_project_recovery');
+      if (recoveryStr) {
+        try {
+          const rec = JSON.parse(recoveryStr) as ProjectConfig;
+          if (rec && rec.id && rec.frames && rec.frames.length > 0) {
+            const idx = merged.findIndex(m => m.id === rec.id);
+            if (idx === -1) {
+              merged.unshift(rec);
+              needsResave = true;
+            } else if ((rec.updatedAt || 0) > (merged[idx].updatedAt || 0)) {
+              merged[idx] = { ...merged[idx], ...rec };
+              needsResave = true;
+            }
+          }
+          localStorage.removeItem('pixel_project_recovery');
+        } catch (e) {}
+      }
+
       merged.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
       if (needsResave) {
@@ -396,67 +460,30 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
 
   const getStorageKey = () => 'pixel_projects';
 
-  const loadProjectsForUser = (_userId?: string) => {
+  const loadProjectsForUser = async (_userId?: string) => {
     loadProjects();
+    try {
+      const cloudProjects = await authService.loadCloudProjects();
+      if (cloudProjects.length > 0) {
+        setSavedProjects(prev => {
+          const map = new Map<string, ProjectConfig>();
+          [...prev, ...cloudProjects].forEach(p => {
+            const existing = map.get(p.id);
+            if (!existing || (p.updatedAt || 0) >= (existing.updatedAt || 0)) {
+              map.set(p.id, p);
+            }
+          });
+          const merged = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          try {
+            localStorage.setItem('pixel_projects', JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
+      }
+    } catch {}
   };
 
   useEffect(() => {
-    // Payment Redirect Listener (Stripe Payment Auto-Unlock)
-    try {
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('payment') === 'success') {
-        const plan = urlParams.get('plan') || 'pro';
-        localStorage.setItem('wyrm_is_pro', 'true');
-        localStorage.setItem('pixel_is_pro', 'true');
-        localStorage.setItem('wyrm_pro_plan', plan);
-        setIsPro(true);
-
-        // Se o usuário estiver logado, salva direto no Supabase
-        if (isSupabaseConfigured()) {
-          supabase.auth.getSession().then(({ data: { session } }) => {
-            if (session?.user) {
-              supabase.auth.updateUser({
-                data: { is_pro: true, wyrm_is_pro: true, pro_plan: plan }
-              }).then(() => {}).catch(() => {});
-              supabase.from('profiles').upsert({ id: session.user.id, is_pro: true, pro_plan: plan, updated_at: new Date().toISOString() }).then(() => {});
-            }
-          });
-        }
-
-        alert(`🎉 PARABÉNS! Seu Plano WyrmPIXEL ${plan === 'monthly' ? 'Mensal' : 'PRO Vitalício'} foi ativado com sucesso! Aproveite todos os recursos ilimitados.`);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-    } catch (e) {
-      console.warn('Failed to parse payment status:', e);
-    }
-
-    // Escutador de Foco/Retorno para o App (Sincroniza PRO do Supabase para o APK ao voltar do navegador)
-    const checkProStatusInSupabase = async () => {
-      if (!isSupabaseConfigured()) return;
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          // Busca atualizacao do Supabase
-          const { data: profile } = await supabase.from('profiles').select('is_pro, pro_plan').eq('id', session.user.id).single();
-          const meta = session.user.user_metadata || {};
-          
-          if (profile?.is_pro || meta?.is_pro || meta?.wyrm_is_pro) {
-            localStorage.setItem('wyrm_is_pro', 'true');
-            localStorage.setItem('pixel_is_pro', 'true');
-            if (profile?.pro_plan) localStorage.setItem('wyrm_pro_plan', profile.pro_plan);
-            setIsPro(true);
-          }
-        }
-      } catch (_) {}
-    };
-
-    window.addEventListener('focus', checkProStatusInSupabase);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        checkProStatusInSupabase();
-      }
-    });
-
     // Load Theme
     try {
       const savedTheme = localStorage.getItem('pixel_theme');
@@ -471,7 +498,6 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
           setCurrentThemeId('clean-dark');
         }
       }
-
     } catch (e) {
       console.warn('Failed to load theme:', e);
       const defaultTheme = themes.find(t => t.id === 'default');
@@ -483,24 +509,15 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     const themeConfig = themes.find(t => t.id === themeId);
     if (!themeConfig) return;
 
-    // Free themes or PRO users apply directly
-    if (FREE_THEME_IDS.has(themeId) || isPro) {
-      setCurrentThemeId(themeId);
-      localStorage.setItem('pixel_theme', themeId);
-      applyTheme(themeConfig);
-      return;
-    }
-
-    // Paid theme for non-PRO user → show preview
-    applyTheme(themeConfig); // temporarily apply
-    setPreviewTheme(themeConfig);
-    setShowSettings(false);
+    // Todos os temas são 100% gratuitos
+    setCurrentThemeId(themeId);
+    localStorage.setItem('pixel_theme', themeId);
+    applyTheme(themeConfig);
   };
 
 
 
   const cancelThemePreview = () => {
-    // Revert to saved theme
     const savedId = currentThemeId;
     const savedTheme = themes.find(t => t.id === savedId);
     if (savedTheme) applyTheme(savedTheme);
@@ -509,6 +526,10 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   };
 
   const deleteProject = (id: string) => {
+    const target = savedProjects.find(p => p.id === id);
+    if (target) {
+      persistTrash([{ ...target, deletedAt: Date.now() }, ...trashedProjects.filter(t => t.id !== id)]);
+    }
     const updated = savedProjects.filter(p => p.id !== id);
     setSavedProjects(updated);
     setSelectedProjects(prev => prev.filter(pid => pid !== id));
@@ -517,16 +538,49 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     } catch (e) {
       console.error("Storage quota exceeded", e);
     }
+    authService.deleteCloudProject(id).catch(() => {});
     sound.playAction();
   };
 
   const deleteSelectedProjects = () => {
+    const removed = savedProjects
+      .filter(p => selectedProjects.includes(p.id))
+      .map(p => ({ ...p, deletedAt: Date.now() }));
+    if (removed.length > 0) {
+      persistTrash([...removed, ...trashedProjects]);
+    }
     const updated = savedProjects.filter(p => !selectedProjects.includes(p.id));
     setSavedProjects(updated);
     setSelectedProjects([]);
     try {
       localStorage.setItem(getStorageKey(), JSON.stringify(updated));
     } catch (e) {}
+  };
+
+  const restoreTrashedProject = (id: string) => {
+    const item = trashedProjects.find(p => p.id === id);
+    if (!item) return;
+    sound.playClick();
+    const { deletedAt: _deletedAt, ...cleanProject } = item;
+    const restored: ProjectConfig = { ...cleanProject, updatedAt: Date.now() };
+    const updatedProjects = [restored, ...savedProjects.filter(p => p.id !== id)];
+    setSavedProjects(updatedProjects);
+    try {
+      localStorage.setItem(getStorageKey(), JSON.stringify(updatedProjects));
+    } catch {}
+    persistTrash(trashedProjects.filter(p => p.id !== id));
+    authService.saveCloudProject(restored).catch(() => {});
+  };
+
+  const removeTrashedForever = (id: string) => {
+    sound.playClick();
+    persistTrash(trashedProjects.filter(p => p.id !== id));
+  };
+
+  const emptyProjectTrash = () => {
+    if (!window.confirm('Tem certeza que deseja limpar toda a lixeira de projetos? Esta ação não pode ser desfeita.')) return;
+    sound.playClick();
+    persistTrash([]);
   };
 
   const toggleSelectAll = () => {
@@ -551,20 +605,39 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     const updated = [newProject, ...savedProjects];
     setSavedProjects(updated);
     localStorage.setItem(getStorageKey(), JSON.stringify(updated));
+    authService.saveCloudProject(newProject).catch(() => {});
     sound.playAction();
   };
 
   const renameProject = (id: string) => {
     const project = savedProjects.find(p => p.id === id);
     if (!project) return;
-    
-    const newName = prompt("Novo nome para o projeto:", project.name);
-    if (!newName || newName === project.name) return;
-    
-    const updated = savedProjects.map(p => p.id === id ? { ...p, name: newName } : p);
-    setSavedProjects(updated);
-    localStorage.setItem('pixel_projects', JSON.stringify(updated));
+    setRenamingProject({ id: project.id, name: project.name });
     sound.playClick();
+  };
+
+  const commitRenameProject = () => {
+    if (!renamingProject) return;
+    const trimmed = renamingProject.name.trim();
+    if (!trimmed) {
+      setRenamingProject(null);
+      return;
+    }
+    let updatedProj: ProjectConfig | undefined;
+    const updated = savedProjects.map(p => {
+      if (p.id === renamingProject.id) {
+        updatedProj = { ...p, name: trimmed, updatedAt: Date.now() };
+        return updatedProj;
+      }
+      return p;
+    });
+    setSavedProjects(updated);
+    try {
+      localStorage.setItem(getStorageKey(), JSON.stringify(updated));
+    } catch (e) {}
+    if (updatedProj) authService.saveCloudProject(updatedProj).catch(() => {});
+    setRenamingProject(null);
+    sound.playAction();
   };
 
   const handlePointerDown = (id: string, e: React.PointerEvent) => {
@@ -609,7 +682,7 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
           directory: Directory.ExternalStorage,
           recursive: true,
         });
-        await Toast.show({ text: `âœ… Salvo em ${folder}!`, duration: 'long' });
+        await Toast.show({ text: `✅ Salvo em ${folder}!`, duration: 'long' });
       } catch {
         const link = document.createElement('a');
         link.download = fileName; link.href = dataUrl; link.click();
@@ -634,7 +707,7 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
           directory: Directory.ExternalStorage,
           recursive: true,
         });
-        await Toast.show({ text: `âœ… GIF salvo!`, duration: 'long' });
+        await Toast.show({ text: `✅ GIF salvo!`, duration: 'long' });
       } catch {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -697,9 +770,6 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     const canvas = renderProjectToCanvas(p, 0, scale, format);
     if (!canvas) return;
 
-    // Always add watermark, but style it differently for PRO
-    addWatermark(canvas, session?.user?.user_metadata?.display_name || profileName, isPro);
-
     const fileName = `${p.name}-${targetHeight}p.${format === 'jpeg' ? 'jpg' : 'png'}`;
     const dataUrl = canvas.toDataURL(`image/${format}`, format === 'jpeg' ? 0.92 : undefined);
     await saveToGallery(dataUrl, fileName);
@@ -718,8 +788,6 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
       for (let i = 0; i < p.frames.length; i++) {
         const canvas = renderProjectToCanvas(p, i, scale);
         if (canvas) {
-          // Always add watermark
-          addWatermark(canvas, session?.user?.user_metadata?.display_name || profileName, isPro);
           gif.addFrame(canvas, { delay });
         }
       }
@@ -828,7 +896,6 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
       return;
     }
     const userName = session?.user?.user_metadata?.display_name || profileName;
-    addWatermark(canvas, userName, isPro);
     const dataUrl = canvas.toDataURL(`image/${format}`, format === 'jpeg' ? 0.92 : undefined);
     
     if (Capacitor.isNativePlatform()) {
@@ -836,31 +903,28 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
         const fileName = `DragonArt_${Date.now()}.${format === 'jpeg' ? 'jpg' : 'png'}`;
         const base64Data = dataUrl.split(',')[1];
         
-        // Ensure the directory exists or just use a simpler path
         const writeResult = await Filesystem.writeFile({
           path: fileName,
           data: base64Data,
           directory: Directory.Cache
         });
-        
-        console.log('File written for sharing:', writeResult.uri);
 
         await Share.share({
           title: p.name,
-          text: `Confirma minha arte feita no Dragon Art por ${userName}! 🐉✨`,
+          text: `Olha minha arte feita no DragonArt por ${userName}! 🐉🎨`,
           url: writeResult.uri,
           dialogTitle: 'Compartilhar Arte'
         });
         return;
       } catch (err) {
         console.error('Native share failed:', err);
-        // Fallback to simpler share if URI fails
         try {
           await Share.share({
             title: p.name,
-            text: `Confirma minha arte feita no Dragon Art por ${userName}! 🐉✨`,
+            text: `Olha minha arte feita no DragonArt por ${userName}! 🐉🎨`,
             dialogTitle: 'Compartilhar Arte'
           });
+          return;
         } catch (e) {}
       }
     }
@@ -869,10 +933,13 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
       try {
         const blob = await (await fetch(dataUrl)).blob();
         const file = new File([blob], `${p.name}.${format === 'jpeg' ? 'jpg' : 'png'}`, { type: `image/${format}` });
-        await navigator.share({ title: `${p.name} - DragonArt`, text: `Confirma minha arte feita no Dragon Art por ${userName}! 🐉✨`, files: [file] });
+        await navigator.share({ title: `${p.name} - DragonArt`, text: `Olha minha arte feita no DragonArt por ${userName}! 🐉🎨`, files: [file] });
         return;
       } catch {}
     }
+
+    // Fallback no PC/navegador sem Web Share: copia para área de transferência ou baixa o arquivo
+    await saveToGallery(dataUrl, `${p.name}.${format === 'jpeg' ? 'jpg' : 'png'}`);
   };
 
   const [openingProject, setOpeningProject] = useState<ProjectConfig | null>(null);
@@ -880,36 +947,137 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   const openProjectWithTransition = (project: ProjectConfig) => {
     sound.init();
     sound.playAction();
-    setOpeningProject(project);
-    setTimeout(() => {
-      onStart(project, isPro, profileName);
-    }, 400);
+    onStart(project, true, profileName);
   };
 
   const handleStart = () => {
     sound.init();
     sound.playAction();
     
-    const newConfig = { id: generateId(), name, width: isCustom ? customWidth : size, height: isCustom ? customHeight : size };
+    const newConfig: ProjectConfig = { id: generateId(), name: name.trim() || 'Novo Sprite', width: isCustom ? customWidth : size, height: isCustom ? customHeight : size, updatedAt: Date.now() };
     const updatedProjects = [newConfig, ...savedProjects];
     setSavedProjects(updatedProjects);
     localStorage.setItem(getStorageKey(), JSON.stringify(updatedProjects));
+    authService.saveCloudProject(newConfig).catch(() => {});
+    openProjectWithTransition(newConfig);
+  };
+
+  const handleExportFromPainting = (title: string, pWidth: number, pHeight: number, pixels: string[]) => {
+    setShowPaintingsModal(false);
+    const frameId = generateId();
+    const layerId = generateId();
+    const newConfig: ProjectConfig = {
+      id: generateId(),
+      name: title,
+      width: pWidth,
+      height: pHeight,
+      fps: 8,
+      updatedAt: Date.now(),
+      frames: [
+        {
+          id: frameId,
+          layers: [
+            {
+              id: layerId,
+              name: 'Pintura',
+              data: pixels,
+              visible: true,
+              locked: false,
+            },
+          ],
+        },
+      ],
+    };
+    const updatedProjects = [newConfig, ...savedProjects];
+    setSavedProjects(updatedProjects);
+    try {
+      localStorage.setItem(getStorageKey(), JSON.stringify(updatedProjects));
+    } catch {}
+    authService.saveCloudProject(newConfig).catch(() => {});
     openProjectWithTransition(newConfig);
   };
 
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
+  const importPhotoProjectInputRef = useRef<HTMLInputElement>(null);
 
   const handleCustomAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
-      const result = event.target?.result as string;
-      if (result) {
-        setProfileImage(result);
-        localStorage.setItem('pixel_profile_image', result);
-        sound.playClick();
-      }
+      const src = event.target?.result as string;
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        const targetSize = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+          const compressed = canvas.toDataURL('image/jpeg', 0.88);
+          setProfileImage(compressed);
+          try {
+            localStorage.setItem('pixel_profile_image', compressed);
+          } catch {}
+          authService.updateProfile({ avatar_url: compressed }).catch(() => {});
+          setShowAvatarPicker(false);
+          sound.playClick();
+        }
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleImportPhotoAsProject = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const src = event.target?.result as string;
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        const targetW = isCustom ? Math.max(8, Math.min(256, customWidth)) : Math.max(32, size);
+        const targetH = isCustom ? Math.max(8, Math.min(256, customHeight)) : Math.max(32, size);
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, targetW, targetH);
+        const scaleFit = Math.min(targetW / img.width, targetH / img.height);
+        const dw = Math.max(1, Math.round(img.width * scaleFit));
+        const dh = Math.max(1, Math.round(img.height * scaleFit));
+        const dx = Math.floor((targetW - dw) / 2);
+        const dy = Math.floor((targetH - dh) / 2);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'medium';
+        ctx.drawImage(img, dx, dy, dw, dh);
+        const imgData = ctx.getImageData(0, 0, targetW, targetH).data;
+        const pixels = new Array(targetW * targetH).fill('');
+        for (let i = 0; i < targetW * targetH; i++) {
+          const a = imgData[i * 4 + 3];
+          if (a >= 40) {
+            const r = imgData[i * 4].toString(16).padStart(2, '0');
+            const g = imgData[i * 4 + 1].toString(16).padStart(2, '0');
+            const b = imgData[i * 4 + 2].toString(16).padStart(2, '0');
+            pixels[i] = `#${r}${g}${b}`;
+          }
+        }
+        const cleanFileName = file.name.replace(/\.[^/.]+$/, '').slice(0, 28) || 'Foto Importada';
+        handleExportFromPainting(cleanFileName, targetW, targetH, pixels);
+      };
+      img.src = src;
     };
     reader.readAsDataURL(file);
   };
@@ -918,13 +1086,14 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     setProfileName(newName);
     localStorage.setItem('pixel_profile_name', newName);
   };
+
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session?.user) {
-        const meta = session.user.user_metadata || {};
+    let cancelled = false;
+    authService.getSession().then((activeSession) => {
+      if (cancelled) return;
+      setSession(activeSession);
+      if (activeSession?.user) {
+        const meta = activeSession.user.user_metadata || {};
         if (meta.display_name) {
           setProfileName(meta.display_name);
           localStorage.setItem('pixel_profile_name', meta.display_name);
@@ -933,82 +1102,16 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
           setProfileImage(meta.avatar_url);
           localStorage.setItem('pixel_profile_image', meta.avatar_url);
         }
-
-        // PRO vem estritamente da conta do Supabase
-        const isUserProInSupabase = meta.is_pro === true || meta.wyrm_is_pro === true;
-        if (isUserProInSupabase) {
-          localStorage.setItem('wyrm_is_pro', 'true');
-          localStorage.setItem('pixel_is_pro', 'true');
-          setIsPro(true);
-        } else {
-          // Conta Grátis -> Limpa PRO do navegador para não vazar de outros testes
-          localStorage.removeItem('wyrm_is_pro');
-          localStorage.removeItem('pixel_is_pro');
-          localStorage.removeItem('wyrm_pro_plan');
-          setIsPro(false);
-        }
-        // Carrega projetos isolados do usuario
-        loadProjectsForUser(session.user.id);
-        setOnboardingStep(null);
-      } else {
-        // Se não está logado, força o modal de login e limpa projetos
-        loadProjectsForUser(undefined);
-        setOnboardingStep('auth');
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session?.user) {
-        const meta = session.user.user_metadata || {};
-        if (meta.display_name) {
-          setProfileName(meta.display_name);
-          localStorage.setItem('pixel_profile_name', meta.display_name);
-        }
-        if (meta.avatar_url) {
-          setProfileImage(meta.avatar_url);
-          localStorage.setItem('pixel_profile_image', meta.avatar_url);
-        }
-        const isUserProInSupabase = meta.is_pro === true || meta.wyrm_is_pro === true;
-        if (isUserProInSupabase) {
-          localStorage.setItem('wyrm_is_pro', 'true');
-          localStorage.setItem('pixel_is_pro', 'true');
-          setIsPro(true);
-        } else {
-          localStorage.removeItem('wyrm_is_pro');
-          localStorage.removeItem('pixel_is_pro');
-          localStorage.removeItem('wyrm_pro_plan');
-          setIsPro(false);
-        }
-        loadProjectsForUser(session.user.id);
+        loadProjectsForUser(activeSession.user.id);
         setOnboardingStep(null);
       } else {
         loadProjectsForUser(undefined);
         setOnboardingStep('auth');
-      }
-    });
-
-    // Escutador em Tempo Real (Realtime Channel) para detectar atualizacao PRO no APK imediatamente
-    let realtimeChannel: any = null;
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user) {
-        realtimeChannel = supabase
-          .channel('profile_pro_sync_' + session.user.id)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${session.user.id}` }, (payload: any) => {
-            if (payload.new && payload.new.is_pro) {
-              localStorage.setItem('wyrm_is_pro', 'true');
-              localStorage.setItem('pixel_is_pro', 'true');
-              if (payload.new.pro_plan) localStorage.setItem('wyrm_pro_plan', payload.new.pro_plan);
-              setIsPro(true);
-            }
-          })
-          .subscribe();
       }
     });
 
     return () => {
-      subscription.unsubscribe();
-      if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+      cancelled = true;
     };
   }, []);
 
@@ -1017,81 +1120,37 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     setAuthError(null);
     setAuthSuccess(null);
     try {
-      if (!isSupabaseConfigured()) {
-        const newName = registerName || 'Artista Pixel';
-        setProfileName(newName);
-        localStorage.setItem('pixel_profile_name', newName);
-        setAuthSuccess('Perfil criado localmente!');
-        setTimeout(() => setAuthSuccess(null), 4000);
-        setAuthLoading(false);
-        return;
-      }
-
-      // Conta NOVA é SEMPRE GRATUITA (is_pro = false) por padrão!
-      localStorage.removeItem('wyrm_is_pro');
-      localStorage.removeItem('pixel_is_pro');
-      localStorage.removeItem('wyrm_pro_plan');
-      setIsPro(false);
-
-      const { data, error } = await supabase.auth.signUp({
+      const displayName = (registerName || profileName || 'Artista Pixel').trim();
+      const { session: newSession } = await authService.signUp({
         email: authEmail,
         password: authPassword,
-        options: {
-          data: {
-            display_name: registerName || profileName,
-            avatar_url: profileImage || null,
-            is_pro: false,
-            wyrm_is_pro: false,
-            pro_plan: 'free',
-            experience_level: experienceLevel,
-            badge: selectedBadge,
-          }
-        }
+        displayName,
+        avatarUrl: profileImage || avatars[0],
+        experienceLevel,
+        badge: selectedBadge,
       });
 
-      if (error) throw error;
+      setProfileName(displayName);
+      localStorage.setItem('pixel_profile_name', displayName);
+      if (profileImage) localStorage.setItem('pixel_profile_image', profileImage);
 
-      if (data.user) {
-        try {
-          await supabase.from('profiles').upsert({
-            id: data.user.id,
-            email: authEmail,
-            display_name: registerName || profileName,
-            avatar_url: profileImage || null,
-            is_pro: false,
-            pro_plan: 'free',
-            updated_at: new Date().toISOString()
-          });
-        } catch (_) {}
+      saveAccountToMultiList({
+        email: authEmail.trim().toLowerCase(),
+        password: authPassword,
+        display_name: displayName,
+        avatar_url: profileImage || avatars[0],
+        is_pro: true,
+        pro_plan: 'free',
+        last_login: Date.now()
+      });
 
-        // Salva na lista de 10 contas do dispositivo
-        saveAccountToMultiList({
-          email: authEmail,
-          password: authPassword,
-          display_name: registerName || profileName,
-          avatar_url: profileImage || null,
-          is_pro: false,
-          pro_plan: 'free',
-          last_login: Date.now()
-        });
-      }
-
-      if (data.session) {
-        setSession(data.session);
-      }
-      if (registerName) {
-        setProfileName(registerName);
-        localStorage.setItem('pixel_profile_name', registerName);
-      }
-
-      // Ao criar conta, vai para a aba Entrar (Login) com o email/senha preenchidos!
-      setAuthMode('login');
-      setAuthSuccess('Conta criada com sucesso! Digite sua senha ou clique em Entrar para acessar.');
-      setTimeout(() => {
-        setAuthSuccess(null);
-      }, 4000);
+      setSession(newSession);
+      await loadProjectsForUser(newSession.user.id);
+      setAuthSuccess('Conta criada e salva no banco de dados!');
+      setOnboardingStep(null);
+      sound.playAction();
     } catch (err: any) {
-      setAuthError(err.message || 'Erro ao criar conta no Supabase.');
+      setAuthError(err.message || 'Erro ao criar conta no banco de dados.');
     } finally {
       setAuthLoading(false);
     }
@@ -1102,74 +1161,33 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     setAuthError(null);
     setAuthSuccess(null);
     try {
-      if (!isSupabaseConfigured()) {
-        setAuthError('Supabase não configurado. Adicione a SUPABASE_URL e SUPABASE_ANON_KEY no arquivo src/config.ts');
-        setAuthLoading(false);
-        return;
+      const { session: activeSession } = await authService.signIn(authEmail, authPassword);
+      setSession(activeSession);
+
+      const meta = activeSession.user.user_metadata || {};
+      const displayName = meta.display_name || profileName || 'Artista Pixel';
+      setProfileName(displayName);
+      localStorage.setItem('pixel_profile_name', displayName);
+
+      if (meta.avatar_url) {
+        setProfileImage(meta.avatar_url);
+        localStorage.setItem('pixel_profile_image', meta.avatar_url);
       }
 
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: authEmail,
+      saveAccountToMultiList({
+        email: authEmail.trim().toLowerCase(),
         password: authPassword,
+        display_name: displayName,
+        avatar_url: meta.avatar_url || profileImage,
+        is_pro: true,
+        pro_plan: 'free',
+        last_login: Date.now()
       });
 
-      if (error) throw error;
-
-      if (data.session && data.user) {
-        setSession(data.session);
-        const meta = data.user.user_metadata || {};
-        if (meta?.display_name) {
-          setProfileName(meta.display_name);
-          localStorage.setItem('pixel_profile_name', meta.display_name);
-        }
-        if (meta?.avatar_url) {
-          setProfileImage(meta.avatar_url);
-          localStorage.setItem('pixel_profile_image', meta.avatar_url);
-        }
-
-        // Valida PRO estritamente do Supabase do usuário
-        const isUserProInSupabase = meta.is_pro === true || meta.wyrm_is_pro === true;
-        if (isUserProInSupabase) {
-          localStorage.setItem('wyrm_is_pro', 'true');
-          localStorage.setItem('pixel_is_pro', 'true');
-          setIsPro(true);
-        } else {
-          localStorage.removeItem('wyrm_is_pro');
-          localStorage.removeItem('pixel_is_pro');
-          localStorage.removeItem('wyrm_pro_plan');
-          setIsPro(false);
-        }
-
-        try {
-          await supabase.from('profiles').upsert({
-            id: data.user.id,
-            email: authEmail,
-            display_name: meta?.display_name || profileName,
-            avatar_url: meta?.avatar_url || profileImage,
-            is_pro: isUserProInSupabase,
-            pro_plan: isUserProInSupabase ? (meta.pro_plan || 'pro') : 'free',
-            updated_at: new Date().toISOString()
-          });
-        } catch (_) {}
-
-        // Salva/Atualiza na lista multi-contas (até 10)
-        saveAccountToMultiList({
-          email: authEmail,
-          password: authPassword,
-          display_name: meta?.display_name || profileName,
-          avatar_url: meta?.avatar_url || profileImage,
-          is_pro: isUserProInSupabase,
-          pro_plan: isUserProInSupabase ? (meta.pro_plan || 'pro') : 'free',
-          last_login: Date.now()
-        });
-
-        // Carrega projetos isolados desta conta
-        loadProjectsForUser(data.user.id);
-      }
-
+      await loadProjectsForUser(activeSession.user.id);
       setAuthSuccess('Login efetuado com sucesso!');
-      // Fecha o modal imediatamente para evitar tela preta!
       setOnboardingStep(null);
+      sound.playAction();
       setTimeout(() => setAuthSuccess(null), 2000);
     } catch (err: any) {
       setAuthError(err.message || 'Erro ao realizar login.');
@@ -1181,17 +1199,48 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   const handleSignOut = async () => {
     setAuthLoading(true);
     try {
-      if (isSupabaseConfigured()) {
-        await supabase.auth.signOut();
-      }
+      await authService.signOut();
       setSession(null);
-      localStorage.removeItem('wyrm_is_pro');
-      localStorage.removeItem('pixel_is_pro');
-      localStorage.removeItem('wyrm_pro_plan');
       localStorage.removeItem('pixel_onboarding_completed');
-      setIsPro(false);
       setAuthError(null);
       setAuthSuccess('Desconectado com sucesso.');
+      setAuthMode('login');
+      setOnboardingStep('auth');
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    const confirmed = window.confirm(
+      'Tem certeza que deseja EXCLUIR permanentemente sua conta e todos os seus dados salvos no DragonArt? Esta ação não pode ser desfeita.'
+    );
+    if (!confirmed) return;
+    sound.playClick();
+    setAuthLoading(true);
+    try {
+      const currentEmail = (session?.user?.email || localStorage.getItem('pixel_user_email') || '').toLowerCase();
+      await authService.deleteAccount();
+      if (currentEmail) {
+        setSavedAccounts((prev) => {
+          const filtered = prev.filter((a) => a.email.toLowerCase() !== currentEmail);
+          localStorage.setItem('pixel_saved_accounts', JSON.stringify(filtered));
+          return filtered;
+        });
+      }
+      localStorage.removeItem('pixel_projects');
+      localStorage.removeItem('pixel_onboarding_completed');
+      setSavedProjects([]);
+      setSession(null);
+      setProfileName('Artista Pixel');
+      setProfileImage(null);
+      setShowSettings(false);
+      setActiveTab('home');
+      setAuthError(null);
+      setAuthSuccess('Conta e dados excluídos permanentemente.');
+      setAuthMode('login');
       setOnboardingStep('auth');
     } catch (err: any) {
       console.error(err);
@@ -1209,21 +1258,14 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
     if (profileImage) localStorage.setItem('pixel_profile_image', profileImage);
 
     try {
-      if (isSupabaseConfigured() && session?.user) {
-        const { error } = await supabase.auth.updateUser({
-          data: {
-            display_name: profileName,
-            avatar_url: profileImage,
-          }
-        });
-        if (error) throw error;
-        setAuthSuccess('Nome e Foto de Perfil salvos no Supabase com sucesso! ✨');
-      } else {
-        setAuthSuccess('Nome e Foto de Perfil salvos localmente! ✨');
-      }
+      await authService.updateProfile({
+        display_name: profileName,
+        avatar_url: profileImage,
+      });
+      setAuthSuccess('Nome e Foto salvos no banco de dados!');
       setTimeout(() => setAuthSuccess(null), 3000);
     } catch (err: any) {
-      setAuthError(err.message || 'Erro ao salvar perfil no Supabase.');
+      setAuthError(err.message || 'Erro ao salvar perfil.');
     } finally {
       setAuthLoading(false);
     }
@@ -1233,125 +1275,92 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-app)] font-sans text-[var(--text-primary)] relative transition-colors duration-300 pb-24 overflow-x-hidden">
 
-      {/* ========== ONBOARDING / ENTRY GATE ========== */}
+      {/* ========== ONBOARDING / TELA DE CADASTRO & LOGIN ========== */}
       <AnimatePresence>
-        {onboardingStep && !session && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
+        {onboardingStep === 'auth' && !session && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[5000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xl"
+            transition={{ duration: 0.3 }}
+            className="fixed inset-0 z-[5000] flex items-center justify-center p-4 bg-black/80 overflow-y-auto"
           >
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0, y: 16 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="w-full max-w-md bg-[#0a0a0a] rounded-[48px] border border-white/10 shadow-3xl overflow-hidden relative"
+              exit={{ scale: 0.94, opacity: 0, y: 16 }}
+              className="w-full max-w-md pixel-floating-panel rounded-lg overflow-hidden relative my-auto p-6 sm:p-7"
             >
-              <div className="p-8 flex flex-col items-center text-center">
-                {/* Logo & Welcome */}
-                {onboardingStep === 'welcome' && (
-                  <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center gap-6">
-                    <img src="/logo.png" alt="Logo" className="w-24 h-24 image-pixelated drop-shadow-[0_0_20px_rgba(255,255,255,0.2)]" />
-                    <div>
-                      <h2 className="text-3xl font-black text-white tracking-tighter mb-2">BEM-VINDO AO WYRMPIXEL</h2>
-                      <p className="text-xs text-gray-500 font-bold uppercase tracking-widest leading-relaxed">Sua jornada épica no pixel art começa aqui.</p>
-                    </div>
-                    <div className="w-full flex flex-col gap-3 mt-4">
-                      <button onClick={() => { /* setAuthMode removed */; setOnboardingStep(null); sound.playAction(); }}
-                        className="w-full py-5 bg-[var(--accent-color)] text-white font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-[var(--accent-color)]/20 active:scale-95 transition-all">
-                        CRIAR CONTA GRÁTIS
-                      </button>
-                      <button onClick={() => { /* setAuthMode removed */; setOnboardingStep(null); sound.playClick(); }}
-                        className="w-full py-5 bg-white/5 text-white font-black uppercase tracking-widest rounded-2xl border border-white/10 hover:bg-white/10 active:scale-95 transition-all">
-                        JÁ TENHO CONTA
-                      </button>
-                      <button onClick={() => { setOnboardingStep(null); sound.playClick(); }}
-                        className="w-full py-3 text-gray-500 hover:text-white font-bold uppercase tracking-widest text-[10px] transition-all">
-                        ENTRAR SEM LOGAR (CONTA GRÁTIS)
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-
-        {/* Modal de Autenticação / Cadastro com Seletor de Avatar Integrado */}
-        {onboardingStep === 'auth' && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[5000] flex items-center justify-center p-4 bg-black/80 backdrop-blur-2xl overflow-y-auto"
-          >
-            <motion.div 
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="w-full max-w-lg bg-[#0d0d12] rounded-[36px] border border-white/10 shadow-2xl overflow-hidden relative my-auto p-6 md:p-8"
-            >
-              {/* Botão de Fechar */}
-              <button 
-                onClick={() => { setOnboardingStep(null); sound.playClick(); }} 
-                className="absolute top-6 right-6 p-2 text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full transition-all"
+              <button
+                onClick={() => { setOnboardingStep(null); sound.playClick(); }}
+                className="absolute top-4 right-4 p-2 text-[#cbb292] hover:text-[#fff6e3] bg-[#1b120c] hover:bg-[#5c201b] border border-[#523722] rounded transition-all"
+                title="Fechar"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
 
               <div className="flex flex-col items-center text-center">
-                {/* Header Logo */}
-                <div className="flex items-center gap-3 mb-6">
-                  <img src="/logo.png" alt="Logo" className="w-12 h-12 image-pixelated drop-shadow-[0_0_15px_rgba(239,68,68,0.4)]" />
+                {/* Nova Logo em Destaque */}
+                <div className="flex items-center gap-3.5 mb-5">
+                  <div className="p-1.5 bg-[#0e0805] border-2 border-[#f0c46c] rounded-lg shadow-[0_4px_0_#090503]">
+                    <img src="/logo.png" alt="DragonArt Logo" className="w-14 h-14 object-contain image-pixelated rounded" />
+                  </div>
                   <div className="text-left">
-                    <h2 className="text-xl font-black text-white tracking-tighter uppercase">DRAGON<span className="text-[var(--accent-color)]">PIXEL</span></h2>
-                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Estúdio de Pixel Art</p>
+                    <h2 className="font-pixel text-lg text-[#f6ead3] tracking-wider uppercase">
+                      DRAGON<span className="text-[#f5c258]">ART</span>
+                    </h2>
+                    <p className="text-[11px] text-[#cbb292] font-bold uppercase tracking-widest mt-0.5">
+                      Oficina de Pixel Art
+                    </p>
                   </div>
                 </div>
 
-                {/* Abas Entrar vs Cadastrar */}
-                <div className="w-full flex bg-white/5 p-1.5 rounded-2xl border border-white/10 mb-4">
+                {/* Abas Entrar vs Criar Conta */}
+                <div className="w-full grid grid-cols-2 gap-1.5 bg-[#1b120c] p-1.5 rounded-md border-2 border-[#523722] mb-4">
                   <button
-                    onClick={() => { setAuthMode('login'); sound.playClick(); }}
-                    className={`flex-1 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition-all ${
-                      authMode === 'login' 
-                        ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30' 
-                        : 'text-gray-400 hover:text-white'
+                    onClick={() => { setAuthMode('register'); setAuthError(null); sound.playClick(); }}
+                    className={`py-2.5 text-xs font-black uppercase tracking-wider rounded border transition-all ${
+                      authMode === 'register'
+                        ? 'bg-[var(--accent-color)] border-[#f0c46c] text-[#fff6e3] shadow-[0_2px_0_#090503]'
+                        : 'border-transparent text-[#cbb292] hover:text-[#f6ead3]'
                     }`}
                   >
-                    🔑 Entrar
+                    Criar Conta
                   </button>
                   <button
-                    onClick={() => { setAuthMode('register'); sound.playClick(); }}
-                    className={`flex-1 py-3 text-xs font-black uppercase tracking-wider rounded-xl transition-all ${
-                      authMode === 'register' 
-                        ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30' 
-                        : 'text-gray-400 hover:text-white'
+                    onClick={() => { setAuthMode('login'); setAuthError(null); sound.playClick(); }}
+                    className={`py-2.5 text-xs font-black uppercase tracking-wider rounded border transition-all ${
+                      authMode === 'login'
+                        ? 'bg-[var(--accent-color)] border-[#f0c46c] text-[#fff6e3] shadow-[0_2px_0_#090503]'
+                        : 'border-transparent text-[#cbb292] hover:text-[#f6ead3]'
                     }`}
                   >
-                    ✨ Criar Conta
+                    Entrar
                   </button>
                 </div>
 
-                {/* 👥 LISTA DE CONTAS SALVAS NO DISPOSITIVO (ATÉ 10 CONTAS) */}
+                {/* Contas Salvas neste Dispositivo */}
                 {savedAccounts.length > 0 && (
-                  <div className="w-full mb-6 text-left">
+                  <div className="w-full mb-4 text-left">
                     <button
                       type="button"
                       onClick={() => setShowSavedAccountsList(prev => !prev)}
-                      className="w-full p-3.5 bg-gradient-to-r from-purple-900/30 to-indigo-900/30 hover:from-purple-900/50 hover:to-indigo-900/50 border border-purple-500/30 rounded-2xl flex items-center justify-between transition-all group shadow-md mb-2"
+                      className="w-full p-3 bg-[#1b120c] hover:bg-[#2a1c13] border-2 border-[#6e4826] rounded-md flex items-center justify-between transition-all mb-2"
                     >
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-purple-400 font-bold">
+                        <div className="w-8 h-8 rounded bg-[#362417] border border-[#8b5a2b] flex items-center justify-center text-[#f5c258]">
                           <User size={16} />
                         </div>
                         <div>
-                          <span className="text-xs font-black text-white uppercase tracking-wider block">
-                            Contas Salvas neste Celular
+                          <span className="text-xs font-extrabold text-[#f6ead3] block">
+                            Contas Salvas ({savedAccounts.length}/10)
                           </span>
-                          <span className="text-[10px] text-purple-300/80 font-bold">
-                            {savedAccounts.length} de 10 Contas • Troca Rápida
+                          <span className="text-[10px] text-[#cbb292] font-semibold">
+                            Toque para troca rápida
                           </span>
                         </div>
                       </div>
-                      <ChevronRight size={18} className={`text-purple-400 transition-transform duration-300 ${showSavedAccountsList ? 'rotate-90' : ''}`} />
+                      <ChevronRight size={18} className={`text-[#f5c258] transition-transform duration-200 ${showSavedAccountsList ? 'rotate-90' : ''}`} />
                     </button>
 
                     <AnimatePresence>
@@ -1360,68 +1369,47 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: 'auto' }}
                           exit={{ opacity: 0, height: 0 }}
-                          className="space-y-2 overflow-hidden max-h-64 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-purple-500/30"
+                          className="space-y-2 overflow-hidden max-h-56 overflow-y-auto pr-1 custom-scrollbar"
                         >
                           {savedAccounts.map((acc, index) => (
-                            <div 
+                            <div
                               key={index}
-                              className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl flex items-center justify-between transition-all"
+                              className="p-2.5 bg-[#1b120c] border-2 border-[#523722] rounded-md flex items-center justify-between gap-2"
                             >
-                              <div className="flex items-center gap-3 min-w-0">
-                                {/* Avatar */}
-                                <div className="w-10 h-10 rounded-full overflow-hidden border border-white/20 shrink-0 bg-black/40 flex items-center justify-center">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-9 h-9 rounded overflow-hidden border border-[#8b5a2b] shrink-0 bg-[#140d08] flex items-center justify-center">
                                   {acc.avatar_url ? (
                                     <img src={acc.avatar_url} alt={acc.display_name} className="w-full h-full object-cover" />
                                   ) : (
-                                    <User size={18} className="text-white/50" />
+                                    <User size={16} className="text-[#cbb292]" />
                                   )}
                                 </div>
-
-                                {/* Info */}
                                 <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-black text-white truncate max-w-[120px]">
-                                      {acc.display_name || 'Artista'}
-                                    </span>
-                                    {acc.is_pro ? (
-                                      <span className="px-2 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                                        🌟 PRO
-                                      </span>
-                                    ) : (
-                                      <span className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md bg-gray-500/20 text-gray-400 border border-gray-500/30">
-                                        GRÁTIS
-                                      </span>
-                                    )}
-                                  </div>
-                                  <span className="text-[10px] text-gray-400 truncate block">
+                                  <span className="text-xs font-bold text-[#f6ead3] truncate block">
+                                    {acc.display_name || 'Artista'}
+                                  </span>
+                                  <span className="text-[10px] text-[#9c8262] truncate block">
                                     {acc.email}
                                   </span>
-
-                                  {/* Revelar Senha se desbloqueado */}
                                   {revealedPasswordEmail === acc.email && acc.password && (
-                                    <div className="mt-1 px-2 py-1 bg-black/60 rounded-lg text-[10px] text-emerald-400 font-mono flex items-center gap-1.5 border border-emerald-500/30">
-                                      <Lock size={10} />
+                                    <div className="mt-1 px-2 py-0.5 bg-[#140d08] rounded text-[10px] text-[#86efac] font-mono border border-[#2f6f44]">
                                       Senha: {acc.password}
                                     </div>
                                   )}
                                 </div>
                               </div>
 
-                              {/* Ações */}
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {/* Botão Revelar Senha por Biometria */}
+                              <div className="flex items-center gap-1 shrink-0">
                                 {acc.password && (
                                   <button
                                     type="button"
                                     onClick={() => handleRevealPasswordWithBiometrics(acc)}
-                                    title="Ver Senha (Requer Digital / Biometria do Celular)"
-                                    className="p-2 text-gray-400 hover:text-white bg-white/5 hover:bg-white/15 rounded-xl border border-white/10 transition-all"
+                                    title="Ver Senha"
+                                    className="p-2 text-[#cbb292] hover:text-[#fff6e3] bg-[#241811] rounded border border-[#523722]"
                                   >
-                                    {revealedPasswordEmail === acc.email ? <EyeOff size={14} className="text-emerald-400" /> : <Eye size={14} />}
+                                    {revealedPasswordEmail === acc.email ? <EyeOff size={14} /> : <Eye size={14} />}
                                   </button>
                                 )}
-
-                                {/* Botão Logar Rapidamente */}
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1429,15 +1417,13 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                                     if (acc.password) setAuthPassword(acc.password);
                                     setAuthMode('login');
                                     sound.playClick();
-                                    // Tenta fazer o login imediatamente
                                     setTimeout(() => {
-                                      const loginBtn = document.getElementById('btn-submit-auth');
-                                      if (loginBtn) loginBtn.click();
+                                      document.getElementById('btn-submit-auth')?.click();
                                     }, 100);
                                   }}
-                                  className="px-3 py-2 bg-[var(--accent-color)] hover:bg-[var(--accent-color)]/80 text-white font-black text-[10px] uppercase tracking-wider rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1"
+                                  className="px-3 py-2 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] font-bold text-[10px] uppercase rounded border border-[#f0c46c]"
                                 >
-                                  ⚡ Entrar
+                                  Entrar
                                 </button>
                               </div>
                             </div>
@@ -1449,351 +1435,140 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                 )}
 
                 {/* Formulário */}
-                <div className="w-full space-y-4 text-left">
-                  {/* Seletor de Avatar (Visível no Cadastro) */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (authMode === 'login') handleSignIn();
+                    else handleSignUp();
+                  }}
+                  className="w-full space-y-3.5 text-left"
+                >
                   {authMode === 'register' && (
-                    <div className="flex flex-col items-center mb-6 p-4 bg-white/5 rounded-2xl border border-white/10">
-                      <label className="text-xs font-black text-white uppercase tracking-wider mb-3 self-start flex items-center gap-2">
-                        <User size={14} className="text-[var(--accent-color)]" />
-                        Escolha seu Avatar de Perfil
+                    <div className="flex flex-col items-center p-3.5 bg-[#1b120c] rounded-md border-2 border-[#523722]">
+                      <label className="text-[11px] font-bold text-[#f5c258] uppercase tracking-wider mb-2.5 self-start flex items-center gap-1.5">
+                        <User size={13} /> Escolha seu Avatar
                       </label>
-                      
-                      {/* Avatar Preview Grande */}
-                      <div 
+
+                      <div
                         onClick={() => avatarFileInputRef.current?.click()}
-                        className="relative group cursor-pointer w-20 h-20 rounded-full border-2 border-[var(--accent-color)] overflow-hidden bg-black/40 flex items-center justify-center mb-4 transition-transform hover:scale-105"
+                        className="relative group cursor-pointer w-16 h-16 rounded-md border-2 border-[#f0c46c] overflow-hidden bg-[#140d08] flex items-center justify-center mb-3"
                       >
                         {profileImage ? (
                           <img src={profileImage} alt="Avatar" className="w-full h-full object-cover" />
                         ) : (
-                          <User size={36} className="text-white/40" />
+                          <User size={30} className="text-[#9c8262]" />
                         )}
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[9px] font-black uppercase text-white">
-                          Trocar Foto
+                        <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[9px] font-bold uppercase text-[#fff6e3]">
+                          Foto
                         </div>
                       </div>
 
-                      {/* Lista de Avatares Rápidos */}
-                      <div className="w-full">
-                        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-                          {avatars.slice(0, 8).map((url, i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => {
-                                setProfileImage(url);
-                                localStorage.setItem('pixel_profile_image', url);
-                                sound.playClick();
-                              }}
-                              className={`w-10 h-10 rounded-full overflow-hidden shrink-0 border-2 transition-all ${
-                                profileImage === url ? 'border-[var(--accent-color)] scale-110 shadow-lg' : 'border-white/10 hover:border-white/40'
-                              }`}
-                            >
-                              <img src={url} alt={`Avatar ${i+1}`} className="w-full h-full object-cover" />
-                            </button>
-                          ))}
-                        </div>
+                      <div className="w-full flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
+                        {[...avatars.slice(0, 8), ...proAvatars.slice(0, 4)].map((url, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => {
+                              setProfileImage(url);
+                              localStorage.setItem('pixel_profile_image', url);
+                              sound.playClick();
+                            }}
+                            className={`w-10 h-10 rounded overflow-hidden shrink-0 border-2 transition-all ${
+                              profileImage === url ? 'border-[#f0c46c] scale-105' : 'border-[#523722] hover:border-[#8b5a2b]'
+                            }`}
+                          >
+                            <img src={url} alt={`Avatar ${i + 1}`} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Nome (Apenas no Cadastro) */}
                   {authMode === 'register' && (
-                    <div className="relative group">
-                      <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-[var(--accent-color)] transition-colors" size={18} />
-                      <input 
-                        type="text" 
-                        placeholder="Seu Nome de Artista / Exibição" 
-                        value={registerName} 
+                    <div className="relative">
+                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c8262]" size={17} />
+                      <input
+                        type="text"
+                        placeholder="Seu Nome de Artista"
+                        value={registerName}
                         onChange={e => {
                           setRegisterName(e.target.value);
                           setProfileName(e.target.value);
                         }}
-                        className="w-full bg-white/5 border border-white/10 rounded-2xl py-3.5 pl-12 pr-4 text-white text-sm outline-none focus:border-[var(--accent-color)]/50 focus:bg-white/[0.08] transition-all font-bold" 
+                        className="w-full bg-[#1b120c] border-2 border-[#523722] focus:border-[#f0c46c] rounded-md py-3 pl-10 pr-4 text-[#f6ead3] text-sm outline-none font-bold"
                       />
                     </div>
                   )}
 
-                  {/* E-mail */}
-                  <div className="relative group">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-[var(--accent-color)] transition-colors" size={18} />
-                    <input 
-                      type="email" 
-                      placeholder="Seu E-mail" 
-                      value={authEmail} 
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c8262]" size={17} />
+                    <input
+                      type="email"
+                      required
+                      placeholder="Seu E-mail"
+                      value={authEmail}
                       onChange={e => setAuthEmail(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-3.5 pl-12 pr-4 text-white text-sm outline-none focus:border-[var(--accent-color)]/50 focus:bg-white/[0.08] transition-all font-bold" 
+                      className="w-full bg-[#1b120c] border-2 border-[#523722] focus:border-[#f0c46c] rounded-md py-3 pl-10 pr-4 text-[#f6ead3] text-sm outline-none font-bold"
                     />
                   </div>
 
-                  {/* Senha com Olho */}
-                  <div className="relative group">
-                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-[var(--accent-color)] transition-colors" />
-                    <input 
-                      type={showAuthPassword ? "text" : "password"} 
-                      placeholder="Sua Senha" 
-                      value={authPassword} 
+                  <div className="relative">
+                    <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9c8262]" />
+                    <input
+                      type={showAuthPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Sua Senha (mínimo 6 dígitos)"
+                      value={authPassword}
                       onChange={e => setAuthPassword(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-3.5 pl-12 pr-12 text-white text-sm outline-none focus:border-[var(--accent-color)]/50 focus:bg-white/[0.08] transition-all font-bold" 
+                      className="w-full bg-[#1b120c] border-2 border-[#523722] focus:border-[#f0c46c] rounded-md py-3 pl-10 pr-11 text-[#f6ead3] text-sm outline-none font-bold"
                     />
                     <button
                       type="button"
                       onClick={() => setShowAuthPassword(prev => !prev)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors p-1"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#cbb292] hover:text-[#fff6e3] p-1"
                     >
-                      {showAuthPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      {showAuthPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </div>
-                </div>
 
-                {/* Botão de Ação */}
-                <button 
-                  id="btn-submit-auth"
-                  onClick={authMode === 'login' ? handleSignIn : handleSignUp}
-                  disabled={authLoading}
-                  className="w-full mt-6 py-4 bg-[var(--accent-color)] text-white font-black uppercase tracking-widest text-xs rounded-2xl shadow-xl shadow-[var(--accent-color)]/30 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {authLoading ? (
-                    <span>PROCESSANDO...</span>
-                  ) : authMode === 'login' ? (
-                    <span>ENTRAR NA CONTA</span>
-                  ) : (
-                    <span>CRIAR MINHA CONTA</span>
-                  )}
-                </button>
-                
-                {authError && <p className="mt-3 text-red-400 text-xs font-bold text-center">{authError}</p>}
-                {authSuccess && <p className="mt-3 text-emerald-400 text-xs font-bold text-center">{authSuccess}</p>}
-
-                <button 
-                  onClick={() => { setOnboardingStep(null); sound.playClick(); }}
-                  className="mt-4 text-gray-500 hover:text-white font-bold uppercase tracking-widest text-[10px] transition-all"
-                >
-                  Continuar sem Logar
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-
-        {/* Modal do Quiz de 10 Perguntas Motivacionais */}
-        {onboardingStep === 'quiz' && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[5000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl overflow-y-auto"
-          >
-            <motion.div 
-              key={quizIndex}
-              initial={{ scale: 0.9, opacity: 0, x: 30 }}
-              animate={{ scale: 1, opacity: 1, x: 0 }}
-              exit={{ scale: 0.9, opacity: 0, x: -30 }}
-              className="w-full max-w-lg bg-[#0d0d12] rounded-[36px] border border-white/10 shadow-2xl overflow-hidden relative my-auto p-6 md:p-8 text-center"
-            >
-              {/* Barra de Progresso do Quiz */}
-              <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden mb-6">
-                <div 
-                  className="bg-gradient-to-r from-[var(--accent-color)] to-amber-400 h-full transition-all duration-300"
-                  style={{ width: `${((quizIndex + 1) / quizQuestions.length) * 100}%` }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest text-gray-400 mb-4">
-                <span>Pergunta {quizIndex + 1} de {quizQuestions.length}</span>
-                <span className="text-[var(--accent-color)]">{Math.round(((quizIndex + 1) / quizQuestions.length) * 100)}% Concluído</span>
-              </div>
-
-              <h3 className="text-xl md:text-2xl font-black text-white mb-6 uppercase tracking-tight leading-snug">
-                {quizQuestions[quizIndex].question}
-              </h3>
-
-              {/* Opções de Resposta */}
-              <div className="w-full space-y-3 mb-6">
-                {quizQuestions[quizIndex].options.map((opt, idx) => (
                   <button
-                    key={idx}
-                    onClick={() => {
-                      sound.playAction();
-                      if (quizIndex + 1 < quizQuestions.length) {
-                        setQuizIndex(quizIndex + 1);
-                      } else {
-                        localStorage.setItem('pixel_onboarding_completed', 'true');
-                        setOnboardingStep('thankyou');
-                      }
-                    }}
-                    className="w-full p-4 bg-white/5 hover:bg-[var(--accent-color)]/20 hover:border-[var(--accent-color)] text-white text-left font-bold text-sm rounded-2xl border border-white/10 transition-all duration-200 active:scale-98 flex items-center justify-between group"
+                    id="btn-submit-auth"
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full py-3.5 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] font-black uppercase tracking-widest text-xs rounded-md border-2 border-[#f0c46c] shadow-[0_3px_0_#090503] active:translate-y-0.5 transition-all disabled:opacity-50"
                   >
-                    <span>{opt}</span>
-                    <ChevronRight size={18} className="text-gray-500 group-hover:text-white transition-colors" />
+                    {authLoading
+                      ? 'PROCESSANDO...'
+                      : authMode === 'login'
+                      ? 'ENTRAR NA CONTA'
+                      : 'CRIAR CONTA E ENTRAR'}
                   </button>
-                ))}
-              </div>
+                </form>
 
-              <button 
-                onClick={() => {
-                  sound.playClick();
-                  localStorage.setItem('pixel_onboarding_completed', 'true');
-                  setOnboardingStep('thankyou');
-                }}
-                className="text-gray-500 hover:text-white text-xs font-bold uppercase tracking-widest"
-              >
-                Pular Questionário ➔
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-
-        {/* Modal de Agradecimento & Boas-Vindas */}
-        {onboardingStep === 'thankyou' && (
-          <motion.div 
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[5000] flex items-center justify-center p-4 bg-black/90 backdrop-blur-2xl overflow-y-auto"
-          >
-            <motion.div 
-              initial={{ scale: 0.8, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.8, opacity: 0, y: 20 }}
-              className="w-full max-w-md bg-gradient-to-b from-[#161622] to-[#0a0a0f] rounded-[40px] border border-amber-500/30 shadow-[0_0_50px_rgba(245,158,11,0.2)] p-8 text-center relative overflow-hidden"
-            >
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-amber-500/10 blur-3xl rounded-full -z-10" />
-
-              {/* Avatar do Artista */}
-              <div className="w-24 h-24 mx-auto rounded-full overflow-hidden border-4 border-amber-400 shadow-2xl mb-4 relative">
-                {profileImage ? (
-                  <img src={profileImage} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <User size={40} className="text-white/60 m-auto" />
+                {authError && (
+                  <p className="mt-3 px-3 py-2 bg-[#3d1a16] border border-[#991b1b] rounded text-[#fecaca] text-xs font-bold text-center w-full">
+                    {authError}
+                  </p>
                 )}
-                <div className="absolute bottom-0 inset-x-0 bg-amber-500 text-black font-black text-[9px] uppercase tracking-widest py-0.5">ARTISTA</div>
-              </div>
+                {authSuccess && (
+                  <p className="mt-3 px-3 py-2 bg-[#163a24] border border-[#2f6f44] rounded text-[#86efac] text-xs font-bold text-center w-full">
+                    {authSuccess}
+                  </p>
+                )}
 
-              <h2 className="text-2xl md:text-3xl font-black text-white uppercase tracking-tight mb-2">
-                OBRIGADO E BEM-VINDO, <br />
-                <span className="text-amber-400">{profileName}!</span> 🎉
-              </h2>
-
-              <p className="text-xs text-gray-300 font-medium leading-relaxed mb-6">
-                Seu perfil e preferências foram configurados com sucesso! Você está 100% pronto para criar obras-primas incríveis no WyrmPIXEL.
-              </p>
-
-              <button 
-                onClick={() => {
-                  sound.playAction();
-                  setOnboardingStep(null);
-                }}
-                className="w-full py-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-500 hover:brightness-110 text-black font-black text-sm uppercase tracking-widest rounded-2xl shadow-xl shadow-orange-500/20 active:scale-95 transition-all flex items-center justify-center gap-2"
-              >
-                <span>ENTRAR NO ESTÚDIO DE ARTES</span>
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
+                <button
+                  onClick={() => { setOnboardingStep(null); sound.playClick(); }}
+                  className="mt-4 text-[#cbb292] hover:text-[#fff6e3] font-bold uppercase tracking-wider text-[11px] transition-all"
+                >
+                  Continuar sem Logar ➔
+                </button>
               </div>
             </motion.div>
-          </motion.div>
-        )}
-
-        {/* Step Avatar & Name (Post-Login/Register) */}
-        {onboardingStep && session && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[6000] flex items-center justify-center p-4 bg-black/95 backdrop-blur-3xl">
-            <div className="w-full max-w-lg">
-              {onboardingStep === 'avatar' && (
-                <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center">
-                  <div className="text-center mb-8">
-                    <h2 className="text-3xl font-black text-white mb-2 uppercase tracking-tighter">Escolha sua Face</h2>
-                  </div>
-                  
-                  <div className="w-full max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
-                    {/* Standard Avatars */}
-                    <div className="mb-8">
-                      <h3 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                        <User size={14} /> Avatares Padrão
-                      </h3>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                        {avatars.map((url, i) => (
-                          <motion.button key={i} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => { setProfileImage(url); sound.playClick(); }}
-                            className={`relative aspect-square rounded-2xl overflow-hidden border-2 transition-all ${profileImage === url ? 'border-[var(--accent-color)] ring-4 ring-[var(--accent-color)]/20' : 'border-white/5 opacity-60 hover:opacity-100'}`}>
-                            <img src={url} className="w-full h-full object-cover" />
-                            {profileImage === url && <div className="absolute inset-0 bg-[var(--accent-color)]/20 flex items-center justify-center"><Check className="text-white bg-[var(--accent-color)] rounded-full p-1" size={16} /></div>}
-                          </motion.button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* PRO Avatars */}
-                    <div className="mb-8">
-                      <h3 className="text-xs font-black text-yellow-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                        <Star size={14} className="fill-yellow-500" /> Avatares Animados PRO
-                      </h3>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                        {proAvatars.map((url, i) => (
-                          <motion.button 
-                            key={i} 
-                            whileHover={{ scale: isPro ? 1.05 : 1 }} 
-                            whileTap={{ scale: isPro ? 0.95 : 1 }} 
-                            onClick={() => { 
-                              if (isPro) {
-                                setProfileImage(url); 
-                                sound.playClick(); 
-                              } else {
-                                alert('Este avatar animado é exclusivo para membros PRO! 🌟');
-                              }
-                            }}
-                            className={`relative aspect-square rounded-2xl overflow-hidden border-2 transition-all ${
-                              profileImage === url ? 'border-yellow-500 ring-4 ring-yellow-500/20' : 'border-white/5'
-                            } ${!isPro ? 'grayscale opacity-40' : 'hover:opacity-100'}`}
-                          >
-                            <img src={url} className="w-full h-full object-cover" />
-                            {!isPro && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                                <Lock size={16} className="text-white" />
-                              </div>
-                            )}
-                            {profileImage === url && <div className="absolute inset-0 bg-yellow-500/20 flex items-center justify-center"><Check className="text-white bg-yellow-500 rounded-full p-1" size={16} /></div>}
-                          </motion.button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button onClick={() => setOnboardingStep('name')} disabled={!profileImage}
-                    className="w-full mt-6 py-5 bg-[var(--accent-color)] text-white font-black uppercase tracking-widest rounded-2xl shadow-xl active:scale-95 transition-all disabled:opacity-30">
-                    PRÓXIMO PASSO
-                  </button>
-                </motion.div>
-              )}
-
-              {onboardingStep === 'name' && (
-                <motion.div initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} className="flex flex-col items-center">
-                  <div className="text-center mb-8">
-                    <div className="w-24 h-24 rounded-[32px] border-4 border-[var(--accent-color)] mx-auto mb-6 overflow-hidden shadow-2xl">
-                      <img src={profileImage || ''} className="w-full h-full object-cover" />
-                    </div>
-                    <h2 className="text-3xl font-black text-white mb-2 uppercase tracking-tighter">Como quer ser chamado?</h2>
-                  </div>
-                  <input type="text" placeholder="Ex: Mestre Pixel" value={profileName} onChange={e => setProfileName(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-6 px-8 text-white text-center text-xl outline-none focus:border-[var(--accent-color)]/50 focus:bg-white/[0.08] transition-all font-black mb-8" />
-                  
-                  <button onClick={async () => {
-                    await handleSaveProfile();
-                    setActiveTab('profile');
-                    setOnboardingStep(null);
-                    sound.playAction();
-                  }} disabled={!profileName || profileName.length < 3}
-                    className="w-full py-5 bg-gradient-to-r from-[var(--accent-color)] to-green-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl active:scale-95 transition-all disabled:opacity-30">
-                    FINALIZAR IDENTIDADE
-                  </button>
-                </motion.div>
-              )}
-            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ConteÃºdo com Abas */}
+      {/* Conteúdo com Abas */}
       <div className="flex-1 flex flex-col">
         <AnimatePresence mode="wait">
           {activeTab === 'home' && (
@@ -1802,36 +1577,36 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
-              className="flex-1 flex flex-col"
+              className="flex-1 flex flex-col pixel-grid-bg"
             >
               {/* Top Navigation Profissional & Clean */}
-              <div className="bg-[#121216]/95 backdrop-blur-2xl px-4 sm:px-6 py-3.5 border-b border-white/10 shadow-2xl sticky top-0 z-40">
+              <div className="bg-[var(--bg-panel)] px-4 sm:px-6 py-3.5 border-b-4 border-[#0e0805] shadow-[inset_0_-2px_0_var(--border-strong),0_4px_0_#090503] sticky top-0 z-40">
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 md:gap-5">
                   
-                  {/* Brand / Logo */}
-                  <div className="flex items-center gap-3 group cursor-pointer" onClick={() => sound.playClick()}>
+                  {/* Brand / Logo em Destaque */}
+                  <div className="flex items-center gap-3.5 group cursor-pointer" onClick={() => sound.playClick()}>
                     <motion.div
-                      animate={{ y: [0, -3, 0] }}
+                      animate={{ y: [0, -2, 0] }}
                       transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                      className="relative p-1.5 bg-[var(--accent-color)]/10 rounded-2xl border border-[var(--accent-color)]/30 shadow-[0_0_20px_rgba(99,102,241,0.2)] shrink-0"
+                      className="relative p-1.5 bg-[#0e0805] rounded-lg border-2 border-[#f0c46c] shadow-[inset_0_0_0_1px_#8b5a2b,0_4px_0_#090503] shrink-0"
                     >
                       <img 
                         src="/logo.png" 
-                        alt="WyrmPIXEL Logo" 
-                        className="w-9 h-9 sm:w-11 sm:h-11 object-contain image-pixelated drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
+                        alt="DragonArt Logo" 
+                        className="w-14 h-14 sm:w-16 sm:h-16 object-contain image-pixelated rounded"
                       />
                     </motion.div>
                     <div className="flex flex-col">
-                      <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-2xl font-black tracking-wider text-white uppercase" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                          Dragon<span className="text-[var(--accent-color)]">ART</span>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h1 className="font-pixel text-base sm:text-xl tracking-wider text-[#f6ead3] uppercase leading-relaxed" style={{ textShadow: '0 2px 0 rgba(0,0,0,0.9)' }}>
+                          Dragon<span className="text-[#f5c258]">ART</span>
                         </h1>
-                        <span className="text-[9px] font-black text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/30 tracking-widest uppercase shadow-sm">
-                          PRO STUDIO
+                        <span className="font-pixel text-[8px] text-[#86efac] bg-[#163a24] px-2 py-1 rounded-[3px] border border-[#2f6f44] tracking-wider uppercase shadow-[2px_2px_0_#090503]">
+                          FREE STUDIO
                         </span>
                       </div>
-                      <p className="text-[10px] sm:text-xs font-semibold text-white/50 tracking-wide hidden sm:block">
-                        Crie & Anime Pixel Art Profissional • v{CONFIG.VERSION}
+                      <p className="text-[11px] sm:text-xs font-semibold text-[#d8c29d] tracking-wide hidden sm:block mt-0.5">
+                        Crie & Anime Pixel Art • Tudo Liberado • v{CONFIG.VERSION}
                       </p>
                     </div>
                   </div>
@@ -1840,71 +1615,104 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                   <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-center sm:justify-end w-full md:w-auto">
                     
                     {/* Seletor de Abas Principal */}
-                    <div className="flex items-center gap-1 bg-black/60 p-1 rounded-2xl border border-white/10 shadow-lg shrink-0">
+                    <div className="flex items-center gap-1 bg-[#1b120c] p-1 rounded-md border-2 border-[#523722] shadow-[0_2px_0_#090503] shrink-0">
                       <button
                         onClick={() => { sound.playClick(); setActiveTab('home'); }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${activeTab === 'home' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30 scale-105' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-black uppercase tracking-wider transition-all duration-150 ${activeTab === 'home' ? 'bg-[var(--accent-color)] text-[#fff6e3] border border-[#f0c46c] shadow-[0_2px_0_#090503]' : 'text-[#d8c29d] hover:text-[#fff6e3] hover:bg-[#332318]'}`}
                       >
                         <Home size={14} />
                         <span>Projetos</span>
                       </button>
                       <button
                         onClick={() => { sound.playClick(); setActiveTab('profile'); }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 ${activeTab === 'profile' ? 'bg-[var(--accent-color)] text-white shadow-lg shadow-[var(--accent-color)]/30 scale-105' : 'text-white/60 hover:text-white hover:bg-white/5'}`}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-black uppercase tracking-wider transition-all duration-150 ${activeTab === 'profile' ? 'bg-[var(--accent-color)] text-[#fff6e3] border border-[#f0c46c] shadow-[0_2px_0_#090503]' : 'text-[#d8c29d] hover:text-[#fff6e3] hover:bg-[#332318]'}`}
                       >
                         <User size={14} />
                         <span>Perfil</span>
                       </button>
                     </div>
 
-                    {/* Barra de Ações Rápidas Clean */}
-                    <div className="flex items-center gap-1.5 bg-black/40 p-1.5 rounded-2xl border border-white/10 shadow-inner">
+                    {/* Barra de Ações Rápidas Rústicas */}
+                    <div className="flex items-center gap-1.5 bg-[#1b120c] p-1.5 rounded-md border-2 border-[#523722]">
                       
                       {/* Botão de Perfil / User */}
                       {session ? (
                         <button
                           onClick={() => { sound.playClick(); setActiveTab('profile'); }}
-                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 transition-all active:scale-95 group"
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded bg-[#2a1d14] hover:bg-[#38271c] text-[#f6ead3] border border-[#523722] transition-all active:translate-y-0.5 group"
                           title="Ver Perfil de Artista"
                         >
-                          <div className="w-5 h-5 rounded-full overflow-hidden border border-[var(--accent-color)] shrink-0">
+                          <div className="w-5 h-5 rounded-sm overflow-hidden border border-[#f0c46c] shrink-0">
                             {profileImage ? (
                               <img src={profileImage} alt="Avatar" className="w-full h-full object-cover" />
                             ) : (
-                              <User size={12} className="text-white/60 m-auto" />
+                              <User size={12} className="text-[#d8c29d] m-auto" />
                             )}
                           </div>
                           <span className="text-xs font-bold truncate max-w-[80px] hidden lg:inline">{profileName}</span>
-                          {isPro && <span className="text-[8px] font-black bg-gradient-to-r from-amber-400 to-orange-500 text-black px-1.5 py-0.5 rounded-md uppercase">PRO</span>}
                         </button>
                       ) : (
                         <button
                           onClick={() => { sound.playClick(); setAuthMode('login'); setOnboardingStep('auth'); }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent-color)] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-[var(--accent-color)]/20 transition-all active:scale-95"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] border border-[#f0c46c] font-bold text-xs uppercase tracking-wider shadow-[0_2px_0_#090503] transition-all active:translate-y-0.5"
                         >
                           <User size={14} />
                           <span>Entrar</span>
                         </button>
                       )}
 
-                      {/* Botão E-Book Guia Mestre (Dourado Clean) */}
-                      <button 
-                        onClick={() => { sound.playClick(); setShowEbookModal(true); }} 
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-yellow-500/25 to-amber-500/20 hover:from-amber-500/30 text-amber-300 border border-amber-400/40 transition-all active:scale-95 shadow-md group" 
-                        title="E-Book Guia Mestre do Pixel Art (66 Capítulos)"
-                      >
-                        <BookOpen size={15} className="group-hover:scale-110 transition-transform text-amber-400 shrink-0" />
-                        <span className="text-xs font-black uppercase tracking-wider hidden sm:inline">E-Book</span>
-                        <span className="text-[9px] font-black text-black bg-amber-400 px-1.5 py-0.2 rounded-md uppercase">66 Caps</span>
-                      </button>
+                      {/* Botão Dinâmico Pintar por Números (400 desenhos Pixela) */}
+                      {pixelaShowcase.length > 0 && (() => {
+                        const previewCurr = pixelaShowcase[paintingPreviewIdx % pixelaShowcase.length];
+                        const previewNext = pixelaShowcase[(paintingPreviewIdx + 1) % pixelaShowcase.length];
+                        return (
+                          <button
+                            onClick={() => {
+                              sound.playClick();
+                              setSelectedPaintingId(null);
+                              setShowPaintingsModal(true);
+                            }}
+                            className="relative flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-md bg-gradient-to-r from-[#3a2411] via-[#4f3116] to-[#3a2411] hover:brightness-110 text-[#f5d799] border border-[#c98a2c] shadow-[0_2px_0_#090503,inset_0_1px_0_rgba(255,226,154,0.2)] transition-all active:translate-y-0.5 group overflow-hidden"
+                            title={`Pintura por Números (${pixelaAll.length} Desenhos Prontos)`}
+                          >
+                            {/* Pilha dinâmica de mini-quadros dos desenhos reais */}
+                            <div className="relative w-8 h-7 shrink-0 flex items-center justify-center">
+                              <div className="absolute right-0 w-5 h-5 rounded-[3px] border border-[#8b5a2b] bg-[#161927] overflow-hidden p-0.5 rotate-12 opacity-75 scale-90 transition-transform group-hover:rotate-[18deg] flex items-center justify-center">
+                                <PixelaThumb d={previewNext} className="w-full h-full object-contain" />
+                              </div>
+                              <AnimatePresence mode="wait">
+                                <motion.div
+                                  key={previewCurr.id}
+                                  initial={{ opacity: 0, scale: 0.78, rotate: -10 }}
+                                  animate={{ opacity: 1, scale: 1, rotate: -3 }}
+                                  exit={{ opacity: 0, scale: 0.78, rotate: 6 }}
+                                  transition={{ duration: 0.25 }}
+                                  className="relative z-10 w-6 h-6 rounded-[4px] border-2 border-[#f5c258] bg-[#161927] overflow-hidden p-0.5 shadow-md group-hover:scale-110 flex items-center justify-center"
+                                >
+                                  <PixelaThumb d={previewCurr} className="w-full h-full object-contain" />
+                                </motion.div>
+                              </AnimatePresence>
+                            </div>
+                            <div className="flex flex-col items-start leading-none">
+                              <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-[#fff6e3]">
+                                Colorir
+                              </span>
+                              <span className="text-[8px] font-bold text-[#f5c258] uppercase tracking-tight hidden sm:inline">
+                                {pixelaAll.length} Artes
+                              </span>
+                            </div>
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] animate-pulse shrink-0" />
+                          </button>
+                        );
+                      })()}
 
                       {/* Botão Aprender */}
                       <button 
                         onClick={() => { sound.playClick(); setShowTutorials(true); }} 
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 transition-all active:scale-95 group" 
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#2a1d14] hover:bg-[#38271c] text-[#f6ead3] border border-[#523722] transition-all active:translate-y-0.5 group" 
                         title="Guia & Tutoriais"
                       >
-                        <BookOpen size={15} className="group-hover:scale-110 transition-transform text-[var(--accent-color)] shrink-0" />
+                        <BookOpen size={15} className="text-[#f5c258] shrink-0" />
                         <span className="text-xs font-bold uppercase tracking-wider hidden md:inline">Aprender</span>
                       </button>
 
@@ -1913,16 +1721,16 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                         href={CONFIG.INSTAGRAM_URL} 
                         target="_blank" 
                         rel="noopener noreferrer" 
-                        className="p-2 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 border border-pink-500/30 transition-all active:scale-95 group flex items-center justify-center" 
+                        className="p-2 rounded bg-[#421f29] hover:bg-[#592937] text-[#f2a0b5] border border-[#8c4358] transition-all active:translate-y-0.5 group flex items-center justify-center" 
                         title="Siga no Instagram (@dragonart_pixel)"
                       >
-                        <Instagram size={15} className="group-hover:scale-110 transition-transform" />
+                        <Instagram size={15} />
                       </a>
                       
                       {/* Botão Configurações */}
                       <button 
                         onClick={() => { sound.playClick(); setShowSettings(true); }} 
-                        className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 transition-all active:scale-95 flex items-center justify-center" 
+                        className="p-2 rounded bg-[#2a1d14] hover:bg-[#38271c] text-[#f6ead3] border border-[#523722] transition-all active:translate-y-0.5 flex items-center justify-center" 
                         title="Configurações do App"
                       >
                         <Settings size={15} />
@@ -1933,30 +1741,51 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                 </div>
               </div>
 
+              {/* Banner Oficina Rústica Pixel Art (Nano Banana Pro) */}
+              <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 mt-4">
+                <div className="pixel-panel p-2 rounded-lg overflow-hidden">
+                  <div className="relative h-28 sm:h-36 w-full rounded overflow-hidden border-2 border-[#120a06]">
+                    <img
+                      src="/assets/rustic_pixel_banner.jpg"
+                      alt="Oficina Pixel Art DragonArt"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#140d08]/90 via-[#140d08]/55 to-transparent flex flex-col justify-center px-4 sm:px-6">
+                      <span className="font-pixel text-[9px] sm:text-xs text-[#f5c258] uppercase tracking-wider">
+                        Oficina de Criação Pixel Art
+                      </span>
+                      <p className="text-[11px] sm:text-xs text-[#f6ead3] font-bold mt-1 max-w-md">
+                        Sprites, tilesets, animações quadro a quadro e texturas com acabamento artesanal.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Carousel - Galeria de Artes DragonArt */}
-              <div className="w-full bg-[var(--bg-element)] border-y border-[var(--border-subtle)] py-5 overflow-hidden relative flex flex-col gap-3 mt-2">
+              <div className="w-full bg-[var(--bg-surface)] border-y-2 border-[#523722] py-5 overflow-hidden relative flex flex-col gap-3 mt-4">
                 <div className="max-w-6xl mx-auto w-full px-6 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <Star className="text-amber-400 fill-amber-400" size={16} />
-                    <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">Artes Feitas DragonArt</h3>
-                    <span className="text-[9px] font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20">HD</span>
+                    <Star className="text-[#f5c258] fill-[#f5c258]" size={16} />
+                    <h3 className="text-[10px] font-black text-[#f6ead3] uppercase tracking-[0.2em]">Artes Feitas DragonArt</h3>
+                    <span className="text-[9px] font-bold text-[#f5c258] bg-[#3d2912] px-2 py-0.5 rounded border border-[#8b5a2b]">HD</span>
                   </div>
-                  <span className="text-[9px] text-white/40 font-bold hidden sm:inline">Arraste para explorar 👉</span>
+                  <span className="text-[9px] text-[#9c8262] font-bold hidden sm:inline">Arraste para explorar 👉</span>
                 </div>
                 <div className="flex gap-4 px-4 overflow-x-auto scrollbar-none snap-x snap-mandatory touch-pan-x cursor-grab active:cursor-grabbing pb-2">
                   {carouselImages.map((img, i) => (
                     <motion.div
                       key={i}
-                      whileHover={{ scale: 1.05, y: -3 }}
-                      whileTap={{ scale: 0.97 }}
+                      whileHover={{ scale: 1.03, y: -2 }}
+                      whileTap={{ scale: 0.98 }}
                       onClick={() => { sound.playClick(); setZoomedImage(img.url); }}
-                      className="shrink-0 w-48 sm:w-56 aspect-[4/3] bg-black/60 rounded-2xl overflow-hidden border-2 border-white/10 hover:border-amber-400/70 shadow-lg relative group transition-all snap-start cursor-pointer"
+                      className="shrink-0 w-48 sm:w-56 aspect-[4/3] bg-[#140d08] rounded-md overflow-hidden border-2 border-[#523722] hover:border-[#f0c46c] shadow-[0_3px_0_#090503] relative group transition-all snap-start cursor-pointer"
                     >
-                      <img src={img.url} alt={img.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80" />
+                      <img src={img.url} alt={img.title} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#140d08]/90 via-transparent to-transparent" />
                       <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between">
-                        <span className="text-[10px] font-black text-white truncate drop-shadow-md">{img.title}</span>
-                        <div className="p-1 bg-amber-400 text-black rounded-lg shadow-md shrink-0"><ZoomIn size={10} /></div>
+                        <span className="text-[10px] font-black text-[#f6ead3] truncate">{img.title}</span>
+                        <div className="p-1 bg-[#f5c258] text-[#140d08] rounded-[2px] border border-[#120a06] shrink-0"><ZoomIn size={10} /></div>
                       </div>
                     </motion.div>
                   ))}
@@ -1967,25 +1796,45 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
 
               {/* Main Grid */}
               <div className="flex-1 max-w-6xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                <div className="lg:col-span-4 bg-[var(--bg-panel)] p-6 rounded-[32px] border border-white/5 shadow-xl">
-                  <h2 className="text-xl font-bold mb-6 flex items-center gap-3">
-                    <div className="p-2 bg-[var(--accent-color)]/20 rounded-xl text-[var(--accent-color)]"><Plus size={20} /></div>
+                <div className="lg:col-span-4 pixel-panel p-5 sm:p-6 rounded-lg">
+                  <h2 className="font-pixel text-xs sm:text-sm tracking-wide mb-6 flex items-center gap-3 text-[#f6ead3]">
+                    <div className="p-2 bg-[#1b120c] border border-[#8b5a2b] rounded text-[#f5c258]"><Plus size={18} /></div>
                     Novo Desenho
                   </h2>
                   <div className="space-y-5">
-                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-white/5 border border-white/10 p-4 rounded-2xl focus:border-[var(--accent-color)] outline-none font-bold" />
+                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-[#1b120c] border-2 border-[#523722] p-3.5 rounded-md focus:border-[#f0c46c] outline-none font-bold text-[#f6ead3]" />
                     <div className="grid grid-cols-2 gap-2">
-                      {[16, 32, 64, 120].map(s => (
-                        <button key={s} onClick={() => { setSize(s); setIsCustom(false); }} className={`py-3 rounded-xl font-bold transition-all ${!isCustom && size === s ? 'bg-[var(--accent-color)] text-white' : 'bg-white/5 text-[var(--text-muted)]'}`}>{s}x{s}</button>
+                      {[
+                        { s: 16, tag: 'Ícone / Item' },
+                        { s: 32, tag: 'Sprite Padrão' },
+                        { s: 64, tag: 'Personagem' },
+                        { s: 128, tag: 'Cena / Boss' },
+                      ].map(({ s, tag }) => (
+                        <button
+                          key={s}
+                          onClick={() => { setSize(s); setIsCustom(false); }}
+                          className={`py-2.5 px-3 rounded-xl font-bold transition-all flex flex-col items-center justify-center border ${
+                            !isCustom && size === s
+                              ? 'bg-[var(--accent-color)] text-white border-white/30 shadow-md shadow-[var(--accent-color)]/25'
+                              : 'bg-white/[0.04] text-[var(--text-secondary)] border-white/5 hover:bg-white/[0.08] hover:text-white'
+                          }`}
+                        >
+                          <span className="text-sm font-black">{s}×{s}</span>
+                          <span className={`text-[9px] font-semibold ${!isCustom && size === s ? 'text-white/90' : 'text-[var(--text-muted)]'}`}>{tag}</span>
+                        </button>
                       ))}
                       <button
                         onClick={() => {
-                          if (!isPro) { setShowProModal(true); return; }
+                          sound.playClick();
                           setIsCustom(true);
                         }}
-                        className={`col-span-2 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${isCustom ? 'bg-[var(--accent-color)] text-white' : isPro ? 'bg-white/5 text-[var(--text-muted)] hover:text-white' : 'bg-white/5 text-yellow-400/70 hover:bg-yellow-400/10'}`}
+                        className={`col-span-2 py-2.5 rounded-md font-bold text-xs border-2 transition-all flex items-center justify-center gap-2 ${
+                          isCustom
+                            ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c]'
+                            : 'bg-[#1b120c] text-[#d8c29d] border-[#523722] hover:bg-[#2a1c13] hover:text-[#fff6e3]'
+                        }`}
                       >
-                        {!isPro && <Lock size={14} />} Tamanho Personalizado {!isPro && <span className="text-[9px] font-black bg-yellow-400/20 px-2 py-0.5 rounded-full">PRO</span>}
+                        Tamanho Personalizado (Livre)
                       </button>
                     </div>
 
@@ -2028,7 +1877,7 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                             className="flex flex-col items-center gap-3 p-4 bg-black/20 rounded-2xl border border-white/5"
                           >
                             <div className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-[0.15em]">
-                              PrÃ©-visualizaÃ§Ã£o da Folha
+                              Pré-visualização da Folha
                             </div>
                             <div className="relative flex items-center justify-center w-full" style={{ minHeight: '120px', maxHeight: '180px' }}>
                               <motion.div
@@ -2045,66 +1894,166 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                               >
                                 <div className="w-full h-full flex items-center justify-center">
                                   <span className="text-[10px] font-black text-[var(--accent-color)] drop-shadow-md" style={{ fontFamily: '"Press Start 2P", monospace' }}>
-                                    {customWidth}Ã—{customHeight}
+                                    {customWidth}×{customHeight}
                                   </span>
                                 </div>
                               </motion.div>
                             </div>
                             <div className="flex items-center gap-4 text-[10px] text-[var(--text-muted)] font-bold">
                               <span>{customWidth * customHeight} pixels</span>
-                              <span>â€¢</span>
+                              <span>•</span>
                               <span>{customWidth > customHeight ? 'Paisagem' : customWidth < customHeight ? 'Retrato' : 'Quadrado'}</span>
                             </div>
                           </motion.div>
                         </motion.div>
                       )}
                     </AnimatePresence>
-                    <button onClick={handleStart} className="w-full bg-[var(--accent-color)] hover:brightness-110 p-4 rounded-2xl text-white font-black text-lg shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all">
-                      <Palette size={24} /> CRIAR AGORA
+                    <button onClick={handleStart} className="w-full bg-[var(--accent-color)] hover:brightness-110 p-4 rounded-xl border-2 border-[#f0c46c] text-[#fff6e3] font-black text-base sm:text-lg shadow-[0_4px_0_#090503] flex items-center justify-center gap-2 active:translate-y-0.5 transition-all">
+                      <Palette size={22} /> CRIAR AGORA
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        importPhotoProjectInputRef.current?.click();
+                      }}
+                      className="w-full py-3 px-4 bg-[#1b120c] hover:bg-[#2a1c13] text-[#f5c258] rounded-md border-2 border-[#6e4826] hover:border-[#f0c46c] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:translate-y-0.5"
+                    >
+                      <ImageIcon size={16} /> Importar Foto para Desenhar
                     </button>
                   </div>
                 </div>
 
                 <div className="lg:col-span-8 flex flex-col gap-6">
-                  {/* PRO Banner */}
-                  {!isPro && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      onClick={() => setShowProModal(true)}
-                      className="relative overflow-hidden cursor-pointer group rounded-[28px] border border-yellow-400/30 shadow-[0_0_30px_rgba(251,191,36,0.15)]"
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-r from-yellow-400/10 via-orange-500/10 to-yellow-400/10 group-hover:from-yellow-400/20 group-hover:via-orange-500/20 group-hover:to-yellow-400/20 transition-all" />
-                      <div className="absolute -top-20 -right-20 w-40 h-40 bg-yellow-400/5 rounded-full blur-3xl group-hover:bg-yellow-400/10 transition-all" />
-                      <div className="relative flex items-center gap-4 p-5">
-                        <div className="w-14 h-14 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg shrink-0">
-                          <Star size={28} className="text-black fill-black" />
+                  <div className="flex flex-col gap-3 pixel-panel p-4 rounded-lg">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-lg bg-[var(--accent-color)]/15 text-[var(--accent-color)] border border-[var(--accent-color)]/35">
+                          <LayersIcon size={18} />
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-black text-white text-base tracking-wide">SEJA WYRMPIXEL PRO</h3>
-                          <p className="text-xs text-yellow-300/80 font-bold mt-0.5">Exportação HD • Sem Marca D'água • Selos Exclusivos</p>
+                        <div>
+                          <h2 className="font-pixel text-xs sm:text-sm text-white flex items-center gap-2.5 leading-relaxed">
+                            Meus Projetos
+                            <span className="font-pixel text-[9px] px-2 py-1 rounded bg-white/10 text-white/90 border border-white/15">
+                              {savedProjects.length}
+                            </span>
+                          </h2>
+                          <p className="text-[11px] text-[var(--text-muted)]">Salvos automaticamente no dispositivo</p>
                         </div>
-                        <ChevronRight size={24} className="text-yellow-400 shrink-0 group-hover:translate-x-1 transition-transform" />
                       </div>
-                    </motion.div>
-                  )}
-
-
-
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <h2 className="text-xl font-black flex items-center gap-3">
-                      <LayersIcon className="text-[var(--accent-color)]" size={24} /> Meus Projetos
-                    </h2>
-                    <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
-                      <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Ver:</span>
-                      <input 
-                        type="range" 
-                        min="1" max="5" 
-                        value={projectGridSize} 
-                        onChange={(e) => setProjectGridSize(Number(e.target.value))}
-                        className="w-24 md:w-32 accent-[var(--accent-color)]"
-                      />
+                      <div className="relative flex flex-wrap items-center gap-2 self-stretch sm:self-auto justify-between">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setShowProjectTrashTip(false);
+                            setShowProjectTrash(true);
+                          }}
+                          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#2a1514] hover:bg-[#471c19] border text-[#fca5a5] text-[10px] font-black uppercase tracking-wider transition-all active:scale-95 ${
+                            showProjectTrashTip ? 'border-[#f5c258] ring-2 ring-[#f5c258]/60 animate-pulse' : 'border-[#7f1d1d]'
+                          }`}
+                          title="Abrir Lixeira de Projetos Deletados"
+                        >
+                          <Trash2 size={13} />
+                          <span>Lixeira</span>
+                          {trashedProjects.length > 0 && (
+                            <span className="px-1.5 py-0.2 rounded bg-[#7f1d1d] text-[#fff6e3] text-[9px]">
+                              {trashedProjects.length}
+                            </span>
+                          )}
+                        </button>
+                        <AnimatePresence>
+                          {showProjectTrashTip && (
+                            <motion.div
+                              initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, y: -6, scale: 0.95 }}
+                              className="absolute left-0 top-full mt-2 z-[90] w-[275px] max-w-[85vw] pixel-floating-panel rounded-lg p-3 border-2 border-[#f5c258] shadow-2xl text-[#f6ead3]"
+                            >
+                              <div className="flex items-start gap-2">
+                                <Trash2 size={16} className="text-[#f5c258] shrink-0 mt-0.5 animate-bounce" />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-[10px] font-black uppercase text-[#f5c258]">
+                                    Apagou por acidente?
+                                  </div>
+                                  <p className="text-[11px] text-[#e2cfb0] mt-1 leading-snug">
+                                    Seu projeto foi guardado aqui na <strong>Lixeira</strong>! Você pode recuperar a qualquer hora ou limpar quando quiser.
+                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        sound.playClick();
+                                        setShowProjectTrashTip(false);
+                                        setShowProjectTrash(true);
+                                      }}
+                                      className="px-2 py-1 rounded bg-[var(--accent-color)] text-[#fff6e3] text-[9px] font-black uppercase border border-[#f0c46c]"
+                                    >
+                                      Ver Lixeira
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        sound.playClick();
+                                        setShowProjectTrashTip(false);
+                                      }}
+                                      className="px-2 py-1 rounded bg-[#1b120c] text-[#d8c29d] text-[9px] font-bold uppercase border border-[#523722]"
+                                    >
+                                      Entendi
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                        <div className="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl border border-white/10">
+                          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest">Grade:</span>
+                          <input 
+                            type="range" 
+                            min="1" max="5" 
+                            value={projectGridSize} 
+                            onChange={(e) => setProjectGridSize(Number(e.target.value))}
+                            className="w-24 accent-[var(--accent-color)]"
+                          />
+                        </div>
+                      </div>
                     </div>
+
+                    {savedProjects.length > 0 && (
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <div className="relative flex-1">
+                          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={projectSearch}
+                            onChange={(e) => setProjectSearch(e.target.value)}
+                            placeholder="Buscar projeto pelo nome..."
+                            className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder:text-white/35 focus:border-[var(--accent-color)]"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1 bg-black/30 p-1 rounded-xl border border-white/10 shrink-0">
+                          {[
+                            { id: 'all', label: 'Todos' },
+                            { id: 'animated', label: 'Animações' },
+                            { id: 'static', label: 'Sprites' },
+                          ].map(tab => (
+                            <button
+                              key={tab.id}
+                              onClick={() => setProjectFilter(tab.id as any)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                                projectFilter === tab.id
+                                  ? 'bg-[var(--accent-color)] text-white shadow'
+                                  : 'text-white/60 hover:text-white'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className={`grid gap-4 ${
                     {
@@ -2124,153 +2073,202 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                         <p className="text-xs text-white/50 max-w-sm">Crie seu primeiro projeto de pixel art no painel ao lado para começar a desenhar!</p>
                       </div>
                     ) : (
-                      savedProjects.map(p => (
+                      savedProjects
+                        .filter(p => {
+                          if (projectFilter === 'animated' && (!p.frames || p.frames.length <= 1)) return false;
+                          if (projectFilter === 'static' && p.frames && p.frames.length > 1) return false;
+                          if (projectSearch.trim() && !p.name.toLowerCase().includes(projectSearch.trim().toLowerCase())) return false;
+                          return true;
+                        })
+                        .map(p => (
                         <div 
                           key={p.id} 
-                          className="bg-[#141418]/90 hover:bg-[#18181e] rounded-3xl border border-white/10 hover:border-[var(--accent-color)]/60 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_15px_30px_rgba(99,102,241,0.2)] relative group flex flex-col overflow-hidden"
+                          className="pixel-panel hover:border-[#f0c46c] rounded-lg transition-all duration-200 hover:-translate-y-1 shadow-[0_4px_0_#090503] relative group flex flex-col"
                         >
                           <div 
-                            className="cursor-pointer relative aspect-square bg-gradient-to-b from-black/40 to-black/20 flex items-center justify-center p-3 overflow-hidden rounded-t-3xl border-b border-white/5"
+                            className="cursor-pointer relative aspect-square checkerboard-bg flex items-center justify-center p-3 overflow-hidden rounded-t-md border-b-2 border-[#523722]"
                             onClick={() => openProjectWithTransition(p)}
                           >
+                            <div className="absolute inset-0 bg-black/20 pointer-events-none" />
                             {p.thumbnail ? (
                               <img 
                                 src={p.thumbnail} 
                                 alt={p.name} 
-                                className="w-full h-full object-contain image-pixelated group-hover:scale-105 transition-transform duration-300 drop-shadow-md" 
+                                className="relative z-10 w-full h-full object-contain image-pixelated group-hover:scale-105 transition-transform duration-200" 
                               />
                             ) : (
-                              <Palette className="text-white/20 group-hover:text-[var(--accent-color)]/50 transition-colors" size={48} />
+                              <Palette className="relative z-10 text-[#9c8262] group-hover:text-[#f5c258] transition-colors" size={48} />
                             )}
                             
                             {/* Overlay de hover play */}
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px]">
-                              <div className="p-3 bg-[var(--accent-color)] text-white rounded-2xl shadow-xl transform scale-75 group-hover:scale-100 transition-transform">
-                                <Play size={24} className="fill-white translate-x-0.5" />
+                            <div className="absolute inset-0 z-20 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <div className="p-3 bg-[var(--accent-color)] text-[#fff6e3] rounded-md border-2 border-[#f0c46c] shadow-[3px_3px_0_#090503] transform scale-75 group-hover:scale-100 transition-transform">
+                                <Play size={22} className="fill-white translate-x-0.5" />
                               </div>
                             </div>
 
                             {/* Dimensions Badge */}
-                            <div className="absolute top-2.5 left-2.5 bg-black/70 backdrop-blur-md text-[9px] font-bold text-white/90 px-2 py-0.5 rounded-full border border-white/10 tracking-wider uppercase">
+                            <div className="absolute top-2.5 left-2.5 z-20 bg-[#140d08]/90 font-pixel text-[8px] text-[#f5c258] px-2 py-1 rounded border border-[#6e4826] tracking-wider uppercase shadow-[2px_2px_0_#090503]">
                               {p.width}×{p.height}px{p.frames && p.frames.length > 1 ? ` • ${p.frames.length}f` : ''}
                             </div>
                           </div>
 
-                          <div className="p-3.5 flex items-center justify-between gap-2">
+                          <div className="p-3.5 flex items-center justify-between gap-2 bg-[#1b120c] rounded-b-md">
                             <div 
                               className="min-w-0 flex-1 cursor-pointer" 
                               onClick={() => openProjectWithTransition(p)}
                             >
-                              <h4 className="font-bold truncate text-sm text-white/90 group-hover:text-white transition-colors">{p.name}</h4>
-                              <span className="text-[10px] font-bold text-[var(--accent-color)] tracking-wider uppercase">Abrir Projeto</span>
+                              <h4 className="font-bold truncate text-sm text-[#f6ead3] group-hover:text-[#fff6e3] transition-colors">{p.name}</h4>
+                              <span className="text-[10px] font-bold text-[#f5c258] tracking-wider uppercase">Abrir Projeto</span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button 
+                                type="button"
                                 onClick={(e) => { 
                                   e.stopPropagation(); 
+                                  sound.playClick();
                                   shareProject(p); 
                                 }} 
-                                className="p-2 text-white/40 hover:text-[var(--accent-color)] hover:bg-white/10 rounded-xl transition-colors" 
-                                title="Compartilhar"
+                                className="p-2 text-[#cbb292] hover:text-[#f5c258] bg-[#241811] hover:bg-[#362417] border border-[#523722] rounded-md transition-colors" 
+                                title="Compartilhar / Salvar"
                               >
                                 <Share2 size={16} />
                               </button>
                               <button 
+                                type="button"
                                 onClick={(e) => { 
                                   e.stopPropagation(); 
+                                  sound.playClick();
                                   setOpenMenuId(openMenuId === p.id ? null : p.id); 
                                 }} 
-                                className="p-2 text-white/40 hover:text-white hover:bg-white/10 rounded-xl transition-colors" 
-                                title="Opções"
+                                className="p-2 text-[#f5c258] hover:text-[#fff6e3] bg-[#2a1c13] hover:bg-[#3d291a] border border-[#8b5a2b] rounded-md transition-colors" 
+                                title="Configurações do Projeto"
                               >
                                 <Settings size={16} />
                               </button>
                             </div>
                           </div>
-
-                          {/* Dropdown Options Menu */}
-                          <AnimatePresence>
-                            {openMenuId === p.id && (
-                              <>
-                                <motion.div 
-                                  key="menu-backdrop"
-                                  initial={{ opacity: 0 }}
-                                  animate={{ opacity: 1 }}
-                                  exit={{ opacity: 0 }}
-                                  className="fixed inset-0 z-[998]" 
-                                  onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }} 
-                                />
-                                <motion.div 
-                                  key="menu-content"
-                                  initial={{ opacity: 0, scale: 0.95, y: -10 }} 
-                                  animate={{ opacity: 1, scale: 1, y: 0 }} 
-                                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                                  className="absolute right-0 top-full mt-1 bg-[var(--bg-panel)] rounded-2xl shadow-2xl border border-white/10 z-[999] overflow-hidden min-w-[220px]"
-                                  style={{ position: 'absolute', top: '100%', right: 0 }}
-                                >
-                                  {/* Título/Cabeçalho do Menu */}
-                                  <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between bg-white/[0.02]">
-                                    <span className="text-[11px] font-black text-white/80 uppercase tracking-widest">Opções do Desenho</span>
-                                    <button onClick={(e) => { e.stopPropagation(); setOpenMenuId(null); }} className="text-white/40 hover:text-white transition-colors">
-                                      <X size={14} />
-                                    </button>
-                                  </div>
-
-                                  {/* Exportar PNG */}
-                                  <div className="p-3 border-b border-white/5">
-                                    <div className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider mb-2 flex items-center gap-1.5"><FileImage size={12} /> Exportar PNG</div>
-                                    <div className="grid grid-cols-3 gap-1">
-                                      <button onClick={(e) => { e.stopPropagation(); downloadProject(p, 'png'); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Download size={12} /><span>Original</span></button>
-                                      <button onClick={(e) => { e.stopPropagation(); downloadProject(p, 'png', 1); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Download size={12} /><span>1080p</span></button>
-                                      <button onClick={(e) => { e.stopPropagation(); downloadProject(p, 'png', 4); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Download size={12} /><span>4K</span></button>
-                                    </div>
-                                  </div>
-
-                                  {/* Exportar JPG */}
-                                  <div className="p-3 border-b border-white/5">
-                                    <div className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider mb-2 flex items-center gap-1.5"><ImageIcon size={12} /> Exportar JPG</div>
-                                    <div className="grid grid-cols-3 gap-1">
-                                      <button onClick={(e) => { e.stopPropagation(); downloadProject(p, 'jpeg'); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Download size={12} /><span>Original</span></button>
-                                      <button onClick={(e) => { e.stopPropagation(); downloadProject(p, 'jpeg', 1); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Download size={12} /><span>1080p</span></button>
-                                      <button onClick={(e) => { e.stopPropagation(); downloadProject(p, 'jpeg', 4); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Download size={12} /><span>4K</span></button>
-                                    </div>
-                                  </div>
-
-                                  {/* GIF Animado (se aplicável) */}
-                                  {p.frames && p.frames.length > 1 && (
-                                    <div className="p-3 border-b border-white/5">
-                                      <div className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider mb-2 flex items-center gap-1.5"><Film size={12} /> GIF Animado</div>
-                                      <div className="grid grid-cols-3 gap-1">
-                                        <button onClick={(e) => { e.stopPropagation(); downloadGif(p); setOpenMenuId(null); }} disabled={exportingId === p.id} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-green-600 hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5 disabled:opacity-50"><Film size={12} /><span>Original</span></button>
-                                        <button onClick={(e) => { e.stopPropagation(); downloadGif(p, 1); setOpenMenuId(null); }} disabled={exportingId === p.id} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-green-600 hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5 disabled:opacity-50"><Film size={12} /><span>1080p</span></button>
-                                        <button onClick={(e) => { e.stopPropagation(); downloadGif(p, 4); setOpenMenuId(null); }} disabled={exportingId === p.id} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-green-600 hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5 disabled:opacity-50"><Film size={12} /><span>4K</span></button>
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {/* Compartilhar */}
-                                  <div className="p-3 border-b border-white/5">
-                                    <div className="text-[10px] font-black text-[var(--text-muted)] uppercase tracking-wider mb-2 flex items-center gap-1.5"><Share2 size={12} /> Compartilhar</div>
-                                    <div className="grid grid-cols-2 gap-1">
-                                      <button onClick={(e) => { e.stopPropagation(); shareProject(p, 'png'); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-blue-600 hover:text-white rounded-lg transition-all text-center flex items-center justify-center gap-1"><FileImage size={12} /><span>PNG</span></button>
-                                      <button onClick={(e) => { e.stopPropagation(); shareProject(p, 'jpeg'); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold bg-white/5 hover:bg-blue-600 hover:text-white rounded-lg transition-all text-center flex items-center justify-center gap-1"><ImageIcon size={12} /><span>JPG</span></button>
-                                    </div>
-                                  </div>
-
-                                  {/* Ações do Projeto */}
-                                  <div className="p-2 grid grid-cols-3 gap-1 bg-white/[0.01]">
-                                    <button onClick={(e) => { e.stopPropagation(); duplicateProject(p.id); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold text-white/70 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Copy size={12} /><span>Duplicar</span></button>
-                                    <button onClick={(e) => { e.stopPropagation(); renameProject(p.id); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold text-white/70 hover:bg-[var(--accent-color)] hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Pencil size={12} /><span>Renomear</span></button>
-                                    <button onClick={(e) => { e.stopPropagation(); deleteProject(p.id); setOpenMenuId(null); }} className="py-2 text-[10px] font-bold text-red-400 hover:bg-red-500 hover:text-white rounded-lg transition-all text-center flex flex-col items-center justify-center gap-0.5"><Trash2 size={12} /><span>Excluir</span></button>
-                                  </div>
-                                </motion.div>
-                              </>
-                            )}
-                          </AnimatePresence>
                         </div>
                       ))
                     )}
                   </div>
+                </div>
+              </div>
+
+              {/* Vitrine Dinâmica Lá Embaixo: 400 Desenhos Prontos para Pintar por Números */}
+              {pixelaShowcase.length > 0 && (
+                <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pb-8">
+                  <div className="pixel-panel rounded-lg p-4 sm:p-5 flex flex-col gap-3.5 border-2 border-[#6e4826]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-md bg-[#161927] border-2 border-[#f0c46c] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow">
+                          <PixelaThumb
+                            d={pixelaShowcase[(paintingPreviewIdx + 3) % pixelaShowcase.length]}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-pixel text-[10px] sm:text-xs text-[#f6ead3] uppercase tracking-wide">
+                              Desenhos para Pintar
+                            </h3>
+                            <span className="px-1.5 py-0.5 rounded bg-[#f5c258] text-[#140d08] text-[9px] font-black uppercase">
+                              {pixelaAll.length} Grátis
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#cbb292] font-medium">
+                            Toque em qualquer desenho abaixo para colorir por números com XP, níveis e dicas
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          setSelectedPaintingId(null);
+                          setShowPaintingsModal(true);
+                        }}
+                        className="px-3 py-1.5 rounded-md bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] border border-[#f0c46c] text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-[0_2px_0_#090503] active:translate-y-0.5 transition-all"
+                      >
+                        <span>Ver Todos ({pixelaAll.length})</span>
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+
+                    {/* Carrossel horizontal arrastável com desenhos do novo sistema Pixela */}
+                    <div
+                      style={{ touchAction: 'pan-x', WebkitOverflowScrolling: 'touch' }}
+                      className="flex gap-3 overflow-x-auto pb-2 custom-scrollbar snap-x snap-mandatory"
+                    >
+                      {pixelaShowcase.map((item) => (
+                        <motion.button
+                          key={item.id}
+                          whileHover={{ y: -3, scale: 1.03 }}
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => {
+                            sound.playClick();
+                            setSelectedPaintingId(item.id);
+                            setShowPaintingsModal(true);
+                          }}
+                          className="shrink-0 w-28 sm:w-32 bg-[#1b120c] hover:bg-[#2a1c13] border-2 border-[#523722] hover:border-[#f5c258] rounded-md overflow-hidden shadow-[0_3px_0_#090503] flex flex-col text-left snap-start transition-colors group"
+                        >
+                          <div className="relative w-full aspect-square bg-[#161927] p-2.5 flex items-center justify-center overflow-hidden border-b border-[#523722]">
+                            <PixelaThumb
+                              d={item}
+                              className="w-full h-full object-contain group-hover:scale-110 transition-transform duration-200"
+                            />
+                            <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-[#140d08]/85 text-[#f5c258] text-[7px] font-black uppercase border border-[#6e4826]">
+                              {item.colors} cores
+                            </span>
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#2d573b]/95 text-[#fff6e3] text-[7px] font-black uppercase opacity-90 group-hover:opacity-100">
+                              Pintar
+                            </span>
+                          </div>
+                          <div className="p-2 flex flex-col gap-0.5">
+                            <span className="text-[10px] font-black text-[#f6ead3] truncate w-full">
+                              {item.name}
+                            </span>
+                            <span className="text-[8px] font-bold text-[#9c8262] truncate w-full">
+                              {PIXELA_DIFF_LABEL[item.difficulty]} • {item.width}×{item.height}
+                            </span>
+                          </div>
+                        </motion.button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Área Dinâmica 3D ao Vivo Lá Embaixo (Visualização 360° + Acesso Rápido ao Estúdio Voxel) */}
+              <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pb-10">
+                <div className="pixel-panel rounded-lg p-4 sm:p-5 flex flex-col gap-4 border-2 border-[#8b5a2b]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2 rounded-md bg-[#1c3252] border-2 border-[#60a5fa] text-[#93c5fd]">
+                        <Box size={20} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-pixel text-[10px] sm:text-xs text-[#f6ead3] uppercase tracking-wide">
+                            Oficina Pixel Art Voxel 3D
+                          </h3>
+                          <span className="px-1.5 py-0.5 rounded bg-[#60a5fa] text-[#0b1526] text-[9px] font-black uppercase">
+                            Ao Vivo 360°
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#cbb292] font-medium">
+                          Gire o modelo 3D abaixo com o dedo e toque para esculpir com profundidade, arrastar blocos, esticar, afundar e separar peças
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <VoxelPreviewStage
+                    onOpenStudio={(preset) => {
+                      setVoxelPreset(preset);
+                      setShowVoxelStudio(true);
+                    }}
+                  />
                 </div>
               </div>
             </motion.div>
@@ -2285,34 +2283,44 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
               exit={{ opacity: 0, scale: 0.98 }}
               className="flex-1 max-w-6xl mx-auto w-full p-4 sm:p-6 flex flex-col gap-6"
             >
-              {/* Header Clean do Perfil com Botão X de Voltar */}
-              <div className="bg-[#121216]/90 backdrop-blur-2xl rounded-3xl border border-white/10 p-6 sm:p-7 shadow-2xl relative overflow-hidden flex flex-col gap-6">
+              {/* Header Rústico do Perfil com Botão X de Voltar */}
+              <div className="pixel-floating-panel rounded-lg p-6 sm:p-7 relative overflow-hidden flex flex-col gap-6">
                 
                 {/* Botão X para Voltar ao Menu Principal */}
-                <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div className="flex items-center justify-between border-b-2 border-[#523722] pb-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-[var(--accent-color)]/10 text-[var(--accent-color)] rounded-xl border border-[var(--accent-color)]/20">
+                    <div className="p-2 bg-[#1b120c] text-[#f5c258] rounded-md border border-[#8b5a2b]">
                       <User size={20} />
                     </div>
                     <div>
-                      <h2 className="text-xl font-black text-white tracking-wide">Meu Perfil de Artista</h2>
-                      <p className="text-xs text-white/50">Gerencie sua foto, nome e veja suas estatísticas</p>
+                      <h2 className="font-pixel text-base sm:text-lg text-[#f6ead3] tracking-wide">Meu Perfil de Artista</h2>
+                      <p className="text-xs text-[#cbb292]">Gerencie sua foto, nome e veja suas estatísticas</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {session && (
-                      <button
-                        onClick={() => { sound.playClick(); handleSignOut(); }}
-                        className="p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-2xl border border-red-500/30 transition-all active:scale-95 flex items-center gap-2 font-bold text-xs"
-                        title="Sair da Conta (Logout)"
-                      >
-                        <LogOut size={16} />
-                        <span>Deslogar</span>
-                      </button>
+                      <>
+                        <button
+                          onClick={() => { sound.playClick(); handleSignOut(); }}
+                          className="p-2.5 bg-[#361614] hover:bg-[#5c201b] text-[#f5b4ad] rounded-md border border-[#7f1d1d] transition-all active:scale-95 flex items-center gap-2 font-bold text-xs"
+                          title="Sair da Conta (Logout)"
+                        >
+                          <LogOut size={16} />
+                          <span>Deslogar</span>
+                        </button>
+                        <button
+                          onClick={handleDeleteAccount}
+                          className="p-2.5 bg-[#241010] hover:bg-[#6e1a1a] text-[#fca5a5] rounded-md border border-[#991b1b] transition-all active:scale-95 flex items-center gap-1.5 font-bold text-xs"
+                          title="Excluir conta e todos os dados permanentemente"
+                        >
+                          <Trash2 size={15} />
+                          <span className="hidden sm:inline">Excluir Conta</span>
+                        </button>
+                      </>
                     )}
                     <button
                       onClick={() => { sound.playClick(); setActiveTab('home'); }}
-                      className="p-2.5 bg-white/5 hover:bg-red-500/20 hover:border-red-500/40 text-white/70 hover:text-red-400 rounded-2xl border border-white/10 transition-all active:scale-95 flex items-center gap-2 font-bold text-xs"
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#38271c] text-[#d8c29d] hover:text-[#fff6e3] rounded-md border border-[#523722] transition-all active:scale-95 flex items-center gap-2 font-bold text-xs"
                       title="Voltar aos Projetos (X)"
                     >
                       <span>Voltar</span>
@@ -2325,41 +2333,32 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                   <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left w-full md:w-auto">
                     
-                    {/* Foto de Perfil / Avatar Ultra Profissional */}
+                    {/* Foto de Perfil / Avatar */}
                     <div 
                       className="relative group shrink-0 cursor-pointer" 
                       onClick={() => { sound.playClick(); setShowAvatarPicker(true); }}
                       title="Clique para alterar sua foto de perfil"
                     >
-                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-4 border-[var(--accent-color)] shadow-[0_0_25px_rgba(99,102,241,0.35)] bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex items-center justify-center relative transition-all duration-300 group-hover:scale-105 group-hover:shadow-[0_0_35px_rgba(99,102,241,0.6)]">
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg overflow-hidden border-4 border-[#f0c46c] shadow-[0_4px_0_#090503] bg-[#140d08] flex items-center justify-center relative transition-all duration-200 group-hover:scale-105">
                         {profileImage ? (
                           <img src={profileImage} alt="Perfil" className="w-full h-full object-cover" />
                         ) : (
-                          <User size={48} className="text-white/40 group-hover:text-white/70 transition-colors" />
+                          <User size={48} className="text-[#9c8262] group-hover:text-[#f6ead3] transition-colors" />
                         )}
                         
-                        {/* Hover Overlay Profissional */}
-                        <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center text-white backdrop-blur-[2px]">
-                          <ImageIcon size={22} className="text-amber-400 mb-1" />
+                        <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center text-[#fff6e3]">
+                          <ImageIcon size={22} className="text-[#f5c258] mb-1" />
                           <span className="text-[9px] font-black uppercase tracking-widest text-center px-1">Alterar Foto</span>
                         </div>
                       </div>
 
-                      {/* Selo único e elegante da Câmera no Canto */}
                       <button
                         onClick={(e) => { e.stopPropagation(); sound.playClick(); avatarFileInputRef.current?.click(); }}
-                        className="absolute bottom-0 right-0 p-2.5 bg-gradient-to-r from-[var(--accent-color)] to-purple-600 hover:brightness-110 text-white rounded-full shadow-xl border-2 border-[#121216] group-hover:scale-110 transition-transform"
+                        className="absolute -bottom-1 -right-1 p-2 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] rounded-md shadow-md border-2 border-[#140d08] group-hover:scale-110 transition-transform"
                         title="Enviar Foto da Galeria / PC"
                       >
                         <ImageIcon size={14} />
                       </button>
-                      <input 
-                        type="file" 
-                        ref={avatarFileInputRef} 
-                        className="hidden" 
-                        accept="image/*" 
-                        onChange={handleCustomAvatarUpload} 
-                      />
                     </div>
 
                     {/* Nome do Artista & Status */}
@@ -2369,16 +2368,17 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                           type="text"
                           value={profileName}
                           onChange={(e) => handleUpdateProfileName(e.target.value)}
+                          onBlur={() => authService.updateProfile({ display_name: profileName }).catch(() => {})}
                           placeholder="Seu Nome de Artista..."
-                          className="text-xl sm:text-2xl font-black bg-white/5 hover:bg-white/10 focus:bg-black/60 border border-white/10 focus:border-[var(--accent-color)] px-3.5 py-1 rounded-xl outline-none text-white transition-all max-w-[260px]"
+                          className="text-xl sm:text-2xl font-black bg-[#1b120c] focus:bg-[#140d08] border-2 border-[#523722] focus:border-[#f0c46c] px-3.5 py-1 rounded-md outline-none text-[#f6ead3] transition-all max-w-[260px]"
                         />
-                        <Pencil size={16} className="text-white/40 shrink-0" />
+                        <Pencil size={16} className="text-[#cbb292] shrink-0" />
                       </div>
                       <div className="flex items-center gap-2 justify-center sm:justify-start flex-wrap">
-                        <span className="text-[11px] font-bold text-amber-400 bg-amber-400/10 px-3 py-0.5 rounded-full border border-amber-400/30 uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                          <Star size={12} className="fill-amber-400" /> WyrmPIXEL PRO
+                        <span className="text-[11px] font-bold text-[#86efac] bg-[#163a24] px-3 py-0.5 rounded border border-[#2f6f44] uppercase tracking-wider flex items-center gap-1">
+                          <Check size={12} /> Estúdio Completo Free
                         </span>
-                        <span className="text-xs font-semibold text-white/50">
+                        <span className="text-xs font-semibold text-[#cbb292]">
                           {savedProjects.length} Artes Criadas
                         </span>
                       </div>
@@ -2386,25 +2386,24 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                   </div>
 
                   {/* Estatísticas Limpas + Botão Baixar APK */}
-                  <div className="flex items-center gap-6 bg-black/40 px-6 py-4 rounded-2xl border border-white/10 shrink-0 w-full md:w-auto justify-around flex-wrap">
+                  <div className="flex items-center gap-6 bg-[#1b120c] px-6 py-4 rounded-md border-2 border-[#523722] shrink-0 w-full md:w-auto justify-around flex-wrap">
                     <div className="text-center">
-                      <div className="text-2xl font-black text-[var(--accent-color)]">{savedProjects.length}</div>
-                      <div className="text-[10px] font-bold text-white/50 uppercase tracking-widest mt-0.5">Projetos</div>
+                      <div className="text-2xl font-black text-[#f5c258]">{savedProjects.length}</div>
+                      <div className="text-[10px] font-bold text-[#cbb292] uppercase tracking-widest mt-0.5">Projetos</div>
                     </div>
-                    <div className="w-px h-8 bg-white/10" />
+                    <div className="w-px h-8 bg-[#523722]" />
                     <div className="text-center">
-                      <div className="text-2xl font-black text-emerald-400">
+                      <div className="text-2xl font-black text-[#86efac]">
                         {savedProjects.reduce((acc, p) => acc + (p.frames?.length || 1), 0)}
                       </div>
-                      <div className="text-[10px] font-bold text-white/50 uppercase tracking-widest mt-0.5">Quadros</div>
+                      <div className="text-[10px] font-bold text-[#cbb292] uppercase tracking-widest mt-0.5">Quadros</div>
                     </div>
-                    {/* Botão Baixar APK (Visível apenas na Web) */}
                     {!Capacitor.isNativePlatform() && (
                       <a
                         href={CONFIG.DOWNLOAD_APK_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-110 text-white text-xs font-black rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 no-underline uppercase tracking-wider ml-auto"
+                        className="px-4 py-2.5 bg-[#163a24] hover:bg-[#1e4d30] text-[#86efac] border border-[#2f6f44] text-xs font-black rounded-md transition-all flex items-center justify-center gap-2 no-underline uppercase tracking-wider ml-auto"
                       >
                         <Download size={16} /> <span>Baixar APK Android</span>
                       </a>
@@ -2412,146 +2411,58 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                   </div>
                 </div>
 
-                {/* Seção de Planos de Assinatura & Acesso Vitalício */}
-                {localStorage.getItem('wyrm_pro_plan') === 'lifetime' ? (
-                  <div className="mt-2 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 rounded-2xl p-5 border border-yellow-500/40 shadow-xl flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Star size={24} className="text-yellow-400 fill-yellow-400" />
-                      <div>
-                        <h3 className="text-base font-black text-white uppercase tracking-wider">PRO VITALÍCIO ATIVADO 👑</h3>
-                        <p className="text-xs text-yellow-300/90 font-medium">Você tem acesso ilimitado a todos os recursos para sempre!</p>
-                      </div>
-                    </div>
-                  </div>
-                ) : localStorage.getItem('wyrm_pro_plan') === 'monthly' ? (
-                  <div className="mt-2 bg-gradient-to-r from-blue-500/20 via-indigo-500/20 to-blue-500/20 rounded-2xl p-5 border border-blue-500/40 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <Star size={24} className="text-blue-400 fill-blue-400" />
-                      <div>
-                        <h3 className="text-base font-black text-white uppercase tracking-wider">ASSINATURA MENSAL ATIVA ✨</h3>
-                        <p className="text-xs text-blue-300/90 font-medium">Sua conta PRO Mensal está 100% ativa!</p>
-                      </div>
-                    </div>
-                    {/* Botão de upgrade pro Vitalício */}
-                    <button 
-                      onClick={() => { sound.playClick(); window.open('https://buy.stripe.com/test_5kQfZgagw4KYa06fVMaIM02', '_blank'); }}
-                      className="px-4 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 text-black text-xs font-black rounded-xl shadow-md uppercase tracking-wider shrink-0"
-                    >
-                      👑 Mudar para Vitalício (R$ 49,90)
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-2 bg-gradient-to-r from-[#181824] via-[#1c1a2e] to-[#181824] rounded-2xl p-5 border border-yellow-500/20 shadow-xl flex flex-col gap-4">
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
-                      <div>
-                        <div className="flex items-center gap-2 justify-center sm:justify-start">
-                          <Star size={18} className="text-yellow-400 fill-yellow-400" />
-                          <h3 className="text-base font-black text-white uppercase tracking-wider">Planos WyrmPIXEL PRO Pass</h3>
-                        </div>
-                        <p className="text-xs text-white/60 mt-0.5">Desbloqueie exportação em HD/4K, sem marcas d'água e camadas ilimitadas</p>
-                      </div>
-                      <span className="text-[10px] font-black uppercase text-amber-400 bg-amber-400/10 px-3 py-1 rounded-full border border-amber-400/20 shrink-0">
-                        OFERTA DE LANÇAMENTO
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Opção Mensal (R$ 17,90 / mês) */}
-                      <div 
-                        onClick={() => { sound.playClick(); window.open('https://buy.stripe.com/test_dRmbJ00FW91e6NU10SaIM01', '_blank'); }}
-                        className="p-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/10 hover:border-blue-400/50 transition-all cursor-pointer group flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider">Plano Mensal</span>
-                            <span className="text-[10px] text-white/30 line-through font-bold">R$ 29,90</span>
-                          </div>
-                          <div className="text-xl font-black text-white mt-0.5">R$ 17,90 <span className="text-xs text-white/40 font-normal">/ mês</span></div>
-                          <p className="text-[11px] text-white/50 mt-1">Cancele quando quiser</p>
-                        </div>
-                        <button className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black rounded-xl transition-all uppercase tracking-wider shadow-md">
-                          Assinar Stripe
-                        </button>
-                      </div>
-
-                      {/* Opção Vitalícia (R$ 49,90 único) */}
-                      <div 
-                        onClick={() => { sound.playClick(); window.open('https://buy.stripe.com/test_5kQfZgagw4KYa06fVMaIM02', '_blank'); }}
-                        className="p-4 bg-gradient-to-br from-yellow-400/10 via-amber-500/15 to-yellow-500/10 hover:from-yellow-400/20 rounded-2xl border-2 border-yellow-400/50 transition-all cursor-pointer group flex items-center justify-between relative overflow-hidden shadow-lg"
-                      >
-                        <div className="absolute top-0 right-0 bg-yellow-400 text-black text-[9px] font-black px-2.5 py-0.5 rounded-bl-xl uppercase tracking-widest">
-                          MAIS VENDIDO (80% OFF)
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 pr-12">
-                            <span className="text-[10px] font-black uppercase text-yellow-300 tracking-wider flex items-center gap-1">
-                              👑 Acesso Vitalício
-                            </span>
-                            <span className="text-[10px] text-amber-200/40 line-through font-bold">R$ 299,00</span>
-                          </div>
-                          <div className="text-xl font-black text-amber-300 mt-0.5">R$ 49,90 <span className="text-xs text-amber-200/60 font-normal">único</span></div>
-                          <p className="text-[11px] text-amber-200/70 mt-1">Pague 1x e use PARA SEMPRE</p>
-                        </div>
-                        <button className="px-4 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 text-black text-xs font-black rounded-xl shadow-md group-hover:scale-105 transition-all uppercase tracking-wider">
-                          Garantir Stripe
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {/* Card de Segurança da Conta & Alteração de Senha */}
-                <div className="mt-4 bg-[#141420]/90 rounded-3xl p-6 border border-white/10 shadow-xl space-y-4">
-                  <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4 flex-wrap">
+                <div className="mt-2 bg-[#1b120c] rounded-md p-5 sm:p-6 border-2 border-[#523722] space-y-4">
+                  <div className="flex items-center justify-between gap-4 border-b border-[#402b1c] pb-4 flex-wrap">
                     <div className="flex items-center gap-3">
-                      <div className="p-2.5 bg-amber-400/10 border border-amber-400/30 rounded-2xl text-amber-400">
+                      <div className="p-2.5 bg-[#362417] border border-[#8b5a2b] rounded-md text-[#f5c258]">
                         <Lock size={20} />
                       </div>
                       <div>
-                        <h3 className="text-base font-black text-white uppercase tracking-wider">Segurança da Conta & Senha</h3>
-                        <p className="text-xs text-white/50">E-mail Cadastrado: <strong className="text-amber-300">{session?.user?.email || localStorage.getItem('pixel_user_email') || 'pixelartklk@gmail.com'}</strong></p>
+                        <h3 className="text-base font-black text-[#f6ead3] uppercase tracking-wider">Segurança da Conta & Senha</h3>
+                        <p className="text-xs text-[#cbb292]">E-mail Cadastrado: <strong className="text-[#f5c258]">{session?.user?.email || localStorage.getItem('pixel_user_email') || 'Visitante'}</strong></p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-                      ✓ CONTA ATIVA
+                    <span className="text-[10px] font-black uppercase text-[#86efac] bg-[#163a24] px-3 py-1 rounded border border-[#2f6f44]">
+                      {session ? '✓ CONTA CONECTADA' : 'MODO VISITANTE'}
                     </span>
                   </div>
 
                   <form onSubmit={handleChangePassword} className="space-y-4 pt-2">
-                    <h4 className="text-xs font-bold text-white/80 uppercase tracking-wider">Alterar Senha de Acesso</h4>
+                    <h4 className="text-xs font-bold text-[#e8d5b7] uppercase tracking-wider">Alterar Senha de Acesso</h4>
 
                     {passwordChangeSuccess && (
-                      <div className="p-3 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold rounded-xl flex items-center gap-2">
+                      <div className="p-3 bg-[#163a24] border border-[#2f6f44] text-[#86efac] text-xs font-bold rounded-md flex items-center gap-2">
                         <span>{passwordChangeSuccess}</span>
                       </div>
                     )}
 
                     {passwordChangeError && (
-                      <div className="p-3 bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold rounded-xl flex items-center gap-2">
+                      <div className="p-3 bg-[#3d1a16] border border-[#991b1b] text-[#fecaca] text-xs font-bold rounded-md flex items-center gap-2">
                         <span>{passwordChangeError}</span>
                       </div>
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="text-[10px] font-bold text-white/60 uppercase tracking-wider block mb-1">Nova Senha</label>
+                        <label className="text-[10px] font-bold text-[#cbb292] uppercase tracking-wider block mb-1">Nova Senha</label>
                         <input 
                           type="password" 
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder="Mínimo 6 caracteres..."
-                          className="w-full bg-white/5 hover:bg-white/10 focus:bg-black/60 border border-white/10 focus:border-amber-400 px-4 py-2.5 rounded-xl text-xs text-white outline-none transition-all"
+                          className="w-full bg-[#140d08] border-2 border-[#523722] focus:border-[#f0c46c] px-4 py-2.5 rounded-md text-xs text-[#f6ead3] outline-none transition-all"
                         />
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-bold text-white/60 uppercase tracking-wider block mb-1">Confirmar Nova Senha</label>
+                        <label className="text-[10px] font-bold text-[#cbb292] uppercase tracking-wider block mb-1">Confirmar Nova Senha</label>
                         <input 
                           type="password" 
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           placeholder="Repita a nova senha..."
-                          className="w-full bg-white/5 hover:bg-white/10 focus:bg-black/60 border border-white/10 focus:border-amber-400 px-4 py-2.5 rounded-xl text-xs text-white outline-none transition-all"
+                          className="w-full bg-[#140d08] border-2 border-[#523722] focus:border-[#f0c46c] px-4 py-2.5 rounded-md text-xs text-[#f6ead3] outline-none transition-all"
                         />
                       </div>
                     </div>
@@ -2559,10 +2470,10 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                     <button
                       type="submit"
                       disabled={isChangingPassword}
-                      className="px-6 py-3 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-400 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="px-6 py-3 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] font-black text-xs uppercase tracking-wider rounded-md border-2 border-[#f0c46c] shadow-[0_3px_0_#090503] active:translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       <Lock size={15} />
-                      <span>{isChangingPassword ? 'Atualizando Senha...' : '🔐 Atualizar Senha'}</span>
+                      <span>{isChangingPassword ? 'Atualizando Senha...' : 'Atualizar Senha'}</span>
                     </button>
                   </form>
                 </div>
@@ -2571,21 +2482,21 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
               {/* Seção da Galeria Pessoal do Artista */}
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-black text-white flex items-center gap-2.5">
-                    <Palette size={22} className="text-[var(--accent-color)]" /> Desenhos Salvos no Perfil
+                  <h3 className="text-lg font-black text-[#f6ead3] flex items-center gap-2.5">
+                    <Palette size={22} className="text-[#f5c258]" /> Desenhos Salvos no Perfil
                   </h3>
-                  <span className="text-xs font-semibold text-white/40 hidden sm:inline">
+                  <span className="text-xs font-semibold text-[#cbb292] hidden sm:inline">
                     Toque em qualquer projeto para abrir no editor!
                   </span>
                 </div>
 
                 {savedProjects.length === 0 ? (
-                  <div className="py-16 text-center bg-[#121216]/60 backdrop-blur-2xl rounded-3xl border border-white/5 flex flex-col items-center justify-center gap-3">
-                    <Palette size={40} className="text-white/20" />
-                    <p className="text-sm font-bold text-white/60">Sua galeria pessoal está vazia.</p>
+                  <div className="py-16 text-center pixel-panel rounded-lg flex flex-col items-center justify-center gap-3">
+                    <Palette size={40} className="text-[#9c8262]" />
+                    <p className="text-sm font-bold text-[#d8c29d]">Sua galeria pessoal está vazia.</p>
                     <button 
                       onClick={() => { sound.playClick(); setActiveTab('home'); }} 
-                      className="px-5 py-2.5 bg-[var(--accent-color)] text-white text-xs font-bold rounded-xl uppercase tracking-wider shadow-lg active:scale-95 transition-all"
+                      className="px-5 py-2.5 bg-[var(--accent-color)] text-[#fff6e3] text-xs font-bold rounded-md border-2 border-[#f0c46c] uppercase tracking-wider active:scale-95 transition-all"
                     >
                       Criar Novo Desenho
                     </button>
@@ -2596,24 +2507,24 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                       <div 
                         key={p.id}
                         onClick={() => openProjectWithTransition(p)}
-                        className="bg-[#121216]/90 hover:bg-[#16161c] rounded-2xl border border-white/10 hover:border-[var(--accent-color)] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer group flex flex-col overflow-hidden relative"
+                        className="pixel-panel hover:border-[#f0c46c] rounded-lg transition-all duration-200 hover:-translate-y-1 cursor-pointer group flex flex-col overflow-hidden relative"
                       >
-                        <div className="aspect-square bg-black/40 flex items-center justify-center p-3 relative overflow-hidden rounded-t-2xl border-b border-white/5">
+                        <div className="aspect-square checkerboard-bg flex items-center justify-center p-3 relative overflow-hidden border-b-2 border-[#523722]">
                           {p.thumbnail ? (
-                            <img src={p.thumbnail} alt={p.name} className="w-full h-full object-contain image-pixelated group-hover:scale-105 transition-transform duration-300 drop-shadow-md" />
+                            <img src={p.thumbnail} alt={p.name} className="w-full h-full object-contain image-pixelated group-hover:scale-105 transition-transform duration-200" />
                           ) : (
-                            <Palette size={36} className="text-white/20" />
+                            <Palette size={36} className="text-[#9c8262]" />
                           )}
-                          <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-md text-[9px] font-bold text-white/90 px-2 py-0.5 rounded-full border border-white/10 tracking-wider uppercase">
+                          <div className="absolute top-2 left-2 bg-[#140d08]/90 text-[9px] font-bold text-[#f5c258] px-2 py-0.5 rounded border border-[#6e4826] tracking-wider uppercase">
                             {p.width}×{p.height}px
                           </div>
                         </div>
-                        <div className="p-3 flex items-center justify-between">
+                        <div className="p-3 flex items-center justify-between bg-[#1b120c]">
                           <div className="min-w-0 flex-1">
-                            <h4 className="font-bold truncate text-xs text-white/90 group-hover:text-white transition-colors">{p.name}</h4>
-                            <span className="text-[9px] font-bold text-[var(--accent-color)] tracking-wider uppercase">Abrir Projeto</span>
+                            <h4 className="font-bold truncate text-xs text-[#f6ead3]">{p.name}</h4>
+                            <span className="text-[9px] font-bold text-[#f5c258] tracking-wider uppercase">Abrir Projeto</span>
                           </div>
-                          <Play size={16} className="text-white/30 group-hover:text-[var(--accent-color)] transition-all shrink-0" />
+                          <Play size={16} className="text-[#cbb292] group-hover:text-[#f5c258] transition-all shrink-0" />
                         </div>
                       </div>
                     ))}
@@ -2630,85 +2541,69 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
       {/* Modais fora das abas */}
       <AnimatePresence>
         {zoomedImage && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center p-4 backdrop-blur-xl" onClick={() => setZoomedImage(null)}>
-            <motion.img initial={{ scale: 0.9 }} animate={{ scale: 1 }} src={zoomedImage} className="max-w-full max-h-full object-contain shadow-2xl rounded-2xl image-pixelated" />
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] bg-black/92 flex flex-col items-center justify-center p-4 backdrop-blur-md"
+            onClick={() => setZoomedImage(null)}
+          >
+            <button
+              onClick={() => setZoomedImage(null)}
+              className="absolute top-4 right-4 p-2.5 bg-[#241811] hover:bg-[#5c201b] text-[#f6ead3] rounded-md border-2 border-[#8b5a2b] shadow-lg transition-all"
+              title="Fechar Foto"
+            >
+              <X size={20} />
+            </button>
+            <motion.img
+              initial={{ scale: 0.92 }}
+              animate={{ scale: 1 }}
+              src={zoomedImage}
+              alt="Visualização"
+              className="max-w-[92vw] max-h-[84vh] object-contain shadow-2xl rounded-lg border-2 border-[#6e4826]"
+              onClick={(e) => e.stopPropagation()}
+            />
           </motion.div>
         )}
         
         {showSettings && (
-          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto" onClick={() => setShowSettings(false)}>
-             <div className="bg-[var(--bg-panel)] w-full max-w-4xl p-8 rounded-[40px] border border-white/5 relative my-auto flex flex-col gap-6" onClick={e => e.stopPropagation()}>
-                <div className="flex justify-between items-center pb-4 border-b border-white/10">
-                  <h3 className="text-2xl font-black flex items-center gap-3"><Settings className="text-[var(--accent-color)]" /> ConfiguraÃ§Ãµes</h3>
-                  <button onClick={() => setShowSettings(false)} className="p-2 bg-white/5 hover:bg-white/10 rounded-full transition-colors"><X size={24} /></button>
+          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/80 overflow-y-auto" onClick={() => setShowSettings(false)}>
+             <div className="pixel-floating-panel w-full max-w-4xl p-6 sm:p-8 rounded-lg relative my-auto flex flex-col gap-6" onClick={e => e.stopPropagation()}>
+                <div className="flex justify-between items-center pb-4 border-b-2 border-[#523722]">
+                  <h3 className="font-pixel text-lg sm:text-xl text-[#f6ead3] flex items-center gap-3"><Settings className="text-[#f5c258]" /> Configurações</h3>
+                  <button onClick={() => setShowSettings(false)} className="p-2 bg-[#1b120c] hover:bg-[#5c201b] text-[#d8c29d] hover:text-[#fff6e3] border border-[#523722] rounded-md transition-colors"><X size={20} /></button>
                 </div>
                 
-                <div className="flex flex-col gap-8">
-                  {/* Themes */}
+                <div className="flex flex-col gap-7">
+                  {/* Themes - TODOS LIBERADOS GRATIS */}
                   <div>
-                    <h4 className="font-bold text-xl mb-4 flex items-center gap-2">
-                      <Palette className="text-[var(--accent-color)]" /> Cores de Fundo (Temas)
+                    <h4 className="font-bold text-base sm:text-lg text-[#f6ead3] mb-3 flex items-center gap-2">
+                      <Palette className="text-[#f5c258]" size={18} /> Temas do Aplicativo (Todos Liberados Grátis)
                     </h4>
-                    {/* Free Themes */}
-                    <span className="text-[10px] font-black text-emerald-400 uppercase tracking-[0.2em] mb-2 flex items-center gap-1.5">
-                      ✦ Cores Opacas & Suaves (Gratuitos)
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 mb-6">
-                      {themes.filter(t => FREE_THEME_IDS.has(t.id)).map((theme) => (
-                        <button
-                          key={theme.id}
-                          onClick={() => changeTheme(theme.id)}
-                          className={`relative flex flex-col items-center gap-2.5 p-3.5 rounded-2xl border-2 transition-all duration-200 ${currentThemeId === theme.id ? 'border-emerald-400 bg-emerald-400/10 scale-105 shadow-lg shadow-emerald-500/10' : 'border-white/5 bg-white/5 hover:border-white/20 hover:-translate-y-1'}`}
-                        >
-                          <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-inner flex relative border border-white/10" style={{ backgroundColor: theme.colors.bgApp }}>
-                            <div className="w-1/2 h-full" style={{ backgroundColor: theme.colors.bgSurface }}></div>
-                            <div className="absolute inset-0 flex items-center justify-center">
-                              <div className="w-5 h-5 rounded-lg border-2 shadow" style={{ backgroundColor: theme.colors.accentColor, borderColor: theme.colors.bgElement }}></div>
-                            </div>
-                          </div>
-                          <span className="text-xs font-bold text-center text-white/90">{theme.name}</span>
-                          {currentThemeId === theme.id && <span className="absolute top-2 right-2 text-emerald-400 bg-black/40 rounded-full p-0.5"><Check size={12} /></span>}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* PRO Animated Themes */}
-                    <span className="text-[10px] font-black text-amber-400 uppercase tracking-[0.2em] mb-2 flex items-center gap-1.5">
-                      <Star size={12} className="fill-amber-400 text-amber-400 animate-pulse" /> 👑 Temas Animados & Cinemáticos (PRO) {!isPro && <Lock size={11} className="ml-1 opacity-70" />}
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 max-h-[40vh] overflow-y-auto pr-2">
-                      {themes.filter(t => !FREE_THEME_IDS.has(t.id)).map((theme) => {
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 max-h-[42vh] overflow-y-auto pr-1 custom-scrollbar">
+                      {themes.map((theme) => {
                         const isActive = currentThemeId === theme.id;
-                        const isLocked = !isPro;
                         return (
                           <button
                             key={theme.id}
                             onClick={() => changeTheme(theme.id)}
-                            className={`relative flex flex-col items-center gap-2.5 p-3.5 rounded-2xl border-2 transition-all duration-300 overflow-hidden ${
+                            className={`relative flex flex-col items-center gap-2 p-3 rounded-md border-2 transition-all duration-150 ${
                               isActive
-                                ? 'border-amber-400 bg-amber-400/10 scale-105 shadow-xl shadow-amber-400/25 ring-2 ring-amber-400/50'
-                                : isLocked
-                                  ? 'border-amber-500/20 bg-white/[0.03] hover:border-amber-400/50 hover:-translate-y-1 group'
-                                  : 'border-white/10 bg-white/5 hover:border-amber-400/40 hover:-translate-y-1'
+                                ? 'border-[#f0c46c] bg-[#362417] shadow-[0_3px_0_#090503]'
+                                : 'border-[#523722] bg-[#1b120c] hover:border-[#8b5a2b]'
                             }`}
                           >
-                            <div className="relative">
-                              <div className={`w-12 h-12 rounded-2xl overflow-hidden shadow-xl flex relative border-2 border-amber-400/40 ${theme.animatedClass || ''}`} style={{ backgroundColor: theme.colors.bgApp }}>
-                                <div className="w-1/2 h-full opacity-60" style={{ backgroundColor: theme.colors.bgSurface }}></div>
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                  <div className="w-5 h-5 rounded-lg border-2 shadow-lg animate-pulse" style={{ backgroundColor: theme.colors.accentColor, borderColor: '#ffffff' }}></div>
-                                </div>
+                            <div className="w-12 h-12 rounded overflow-hidden flex relative border-2 border-[#120a06]" style={{ backgroundColor: theme.colors.bgApp }}>
+                              <div className="w-1/2 h-full" style={{ backgroundColor: theme.colors.bgSurface }} />
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="w-5 h-5 rounded border-2" style={{ backgroundColor: theme.colors.accentColor, borderColor: theme.colors.bgElement }} />
                               </div>
-                              {isLocked && (
-                                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-amber-400 text-black rounded-full flex items-center justify-center shadow-md font-black">
-                                  <Lock size={10} />
-                                </div>
-                              )}
                             </div>
-                            <span className={`text-xs font-bold text-center ${isLocked ? 'text-amber-200/70' : 'text-white'}`}>{theme.name}</span>
-                            {isActive && <span className="absolute top-2 right-2 text-amber-400 bg-black/60 rounded-full p-0.5"><Check size={12} /></span>}
-                            {isLocked && (
-                              <span className="absolute top-1.5 left-1.5 text-[8px] font-black text-amber-400 bg-amber-400/20 border border-amber-400/30 px-1.5 py-0.5 rounded-full uppercase">PRO</span>
+                            <span className={`text-xs font-bold text-center ${isActive ? 'text-[#f5c258]' : 'text-[#e8d5b7]'}`}>{theme.name}</span>
+                            {isActive && (
+                              <span className="absolute top-1.5 right-1.5 bg-[#c9721c] text-[#140d08] rounded p-0.5 border border-[#f0c46c]">
+                                <Check size={11} strokeWidth={3} />
+                              </span>
                             )}
                           </button>
                         );
@@ -2716,49 +2611,81 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                     </div>
                   </div>
 
-                  <div className="h-px bg-white/10" />
+                  <div className="h-0.5 bg-[#523722]" />
 
                   {/* Audio */}
                   <div>
-                    <h4 className="font-bold text-xl mb-4 flex items-center gap-2">
-                      Ã udio e Sons
+                    <h4 className="font-bold text-base sm:text-lg text-[#f6ead3] mb-3">
+                      Áudio e Músicas
                     </h4>
-                    <div className="space-y-4">
-                      <div className="p-5 bg-white/5 rounded-3xl border border-white/5 flex items-center justify-between">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="p-4 bg-[#1b120c] rounded-md border-2 border-[#523722] flex items-center justify-between">
                         <div>
-                          <span className="block font-bold">Efeitos Sonoros</span>
-                          <span className="text-xs opacity-40 font-bold">Sons de interface</span>
+                          <span className="block font-bold text-sm text-[#f6ead3]">Efeitos Sonoros</span>
+                          <span className="text-xs text-[#9c8262] font-semibold">Cliques e sons ao desenhar</span>
                         </div>
-                        <button onClick={toggleSfx} className={`w-14 h-7 rounded-full relative transition-colors ${sfxEnabled ? 'bg-[var(--accent-color)]' : 'bg-white/10'}`}>
-                          <div className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow-lg transition-all ${sfxEnabled ? 'right-1' : 'left-1'}`} />
+                        <button onClick={toggleSfx} className={`w-12 h-6 rounded p-1 border border-[#120a06] transition-colors ${sfxEnabled ? 'bg-[var(--accent-color)]' : 'bg-[#38271c]'}`}>
+                          <div className={`w-4 h-3.5 rounded-[2px] bg-[#f6ead3] border border-[#120a06] transition-transform ${sfxEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
                         </button>
                       </div>
-                      <div className="p-5 bg-white/5 rounded-3xl border border-white/5 flex items-center justify-between">
+                      <div className="p-4 bg-[#1b120c] rounded-md border-2 border-[#523722] flex items-center justify-between">
                         <div>
-                          <span className="block font-bold">MÃºsica de Fundo</span>
-                          <span className="text-xs opacity-40 font-bold">Ambiente relaxante</span>
+                          <span className="block font-bold text-sm text-[#f6ead3]">Músicas de Fundo</span>
+                          <span className="text-xs text-[#9c8262] font-semibold">3 faixas Café Swing completas</span>
                         </div>
-                        <button onClick={toggleBgm} className={`w-14 h-7 rounded-full relative transition-colors ${bgmEnabled ? 'bg-[var(--accent-color)]' : 'bg-white/10'}`}>
-                          <div className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow-lg transition-all ${bgmEnabled ? 'right-1' : 'left-1'}`} />
+                        <button onClick={toggleBgm} className={`w-12 h-6 rounded p-1 border border-[#120a06] transition-colors ${bgmEnabled ? 'bg-[var(--accent-color)]' : 'bg-[#38271c]'}`}>
+                          <div className={`w-4 h-3.5 rounded-[2px] bg-[#f6ead3] border border-[#120a06] transition-transform ${bgmEnabled ? 'translate-x-6' : 'translate-x-0'}`} />
                         </button>
                       </div>
                     </div>
                   </div>
 
-                  <div className="h-px bg-white/10" />
+                  <div className="h-0.5 bg-[#523722]" />
 
                   {/* Tutorials & Help */}
                   <div>
-                    <h4 className="font-bold text-xl mb-4 flex items-center gap-2">
-                      <BookOpen className="text-[var(--accent-color)]" /> Tutoriais e Ajuda
+                    <h4 className="font-bold text-base sm:text-lg text-[#f6ead3] mb-3 flex items-center gap-2">
+                      <BookOpen className="text-[#f5c258]" size={18} /> Tutoriais e Ajuda
                     </h4>
-                    <div className="space-y-4">
-                      <button onClick={() => { setShowSettings(false); setIsTutorialOpen(true); }} className="w-full p-5 bg-white/5 hover:bg-white/10 rounded-3xl border border-white/5 flex items-center justify-between transition-colors text-left group">
+                    <button onClick={() => { setShowSettings(false); setIsTutorialOpen(true); }} className="w-full p-4 bg-[#1b120c] hover:bg-[#2a1c13] rounded-md border-2 border-[#523722] flex items-center justify-between transition-colors text-left group">
+                      <div>
+                        <span className="block font-bold text-sm text-[#f6ead3] group-hover:text-[#f5c258] transition-colors">Assistir Tutorial Novamente</span>
+                        <span className="text-xs text-[#9c8262] font-semibold">Reveja o guia inicial passo a passo</span>
+                      </div>
+                      <PlayCircle size={24} className="text-[#f5c258]" />
+                    </button>
+                  </div>
+
+                  <div className="h-0.5 bg-[#523722]" />
+
+                  {/* Privacidade, Termos e Exclusão de Conta (Obrigatório Google Play) */}
+                  <div className="flex flex-col gap-3">
+                    <h4 className="font-bold text-base sm:text-lg text-[#f6ead3] flex items-center gap-2">
+                      <Shield className="text-[#f5c258]" size={18} /> Privacidade, Termos &amp; Conta
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <a
+                        href={CONFIG.PRIVACY_POLICY_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-3.5 bg-[#1b120c] hover:bg-[#2a1c13] rounded-md border-2 border-[#523722] hover:border-[#f0c46c] flex items-center justify-between transition-colors"
+                      >
                         <div>
-                          <span className="block font-bold group-hover:text-[var(--accent-color)] transition-colors">Assistir Tutorial Novamente</span>
-                          <span className="text-xs opacity-40 font-bold">Reveja o guia inicial passo a passo</span>
+                          <span className="block font-bold text-sm text-[#f6ead3]">Política de Privacidade</span>
+                          <span className="text-[11px] text-[#9c8262] font-semibold">Termos de uso e dados do app</span>
                         </div>
-                        <PlayCircle size={24} className="text-[var(--accent-color)] opacity-50 group-hover:opacity-100 transition-opacity" />
+                        <ExternalLink size={16} className="text-[#f5c258] shrink-0" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handleDeleteAccount}
+                        className="p-3.5 bg-[#291312] hover:bg-[#4a1a18] rounded-md border-2 border-[#7f1d1d] flex items-center justify-between transition-colors text-left"
+                      >
+                        <div>
+                          <span className="block font-bold text-sm text-[#fca5a5]">Excluir Minha Conta e Dados</span>
+                          <span className="text-[11px] text-[#d69e9e] font-semibold">Remove perfil e projetos salvos</span>
+                        </div>
+                        <Trash2 size={16} className="text-[#fca5a5] shrink-0" />
                       </button>
                     </div>
                   </div>
@@ -2767,23 +2694,184 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
           </div>
         )}
 
-        {showTutorials && (
-          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={() => setShowTutorials(false)}>
-             <div className="bg-[var(--bg-panel)] w-full max-w-2xl p-8 rounded-[40px] border border-white/5 relative max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-                <h3 className="text-2xl font-black mb-6 flex items-center gap-3"><BookOpen className="text-[var(--accent-color)]" /> Diretrizes</h3>
-                <div className="space-y-4 text-sm opacity-70 leading-relaxed font-bold">
-                  <p>1. O Dragon Art Ã© uma ferramenta profissional de pixel art.</p>
-                  <p>2. Suas artes sÃ£o de sua propriedade exclusiva.</p>
-                  <p>3. Use gestos (2 dedos) para navegar livremente pela folha.</p>
-                  <p>4. Toque com 2 dedos fora da folha para desfazer aÃ§Ãµes rapidamente.</p>
-                </div>
-                <button onClick={() => setShowTutorials(false)} className="mt-8 w-full p-4 bg-[var(--accent-color)] rounded-2xl font-black text-white transition-all">ENTENDI TUDO</button>
-             </div>
-          </div>
+        {renamingProject && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 z-[220] flex items-center justify-center p-4 bg-black/80"
+            onClick={() => setRenamingProject(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              transition={{ duration: 0.14 }}
+              className="pixel-floating-panel w-full max-w-sm p-6 rounded-lg space-y-4"
+              onClick={e => e.stopPropagation()}
+            >
+              <h3 className="font-pixel text-sm text-[#f6ead3] flex items-center gap-2">
+                <Pencil size={16} className="text-[#f5c258]" />
+                Renomear Projeto
+              </h3>
+              <input
+                type="text"
+                autoFocus
+                value={renamingProject.name}
+                onChange={(e) => setRenamingProject({ ...renamingProject, name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitRenameProject();
+                  if (e.key === 'Escape') setRenamingProject(null);
+                }}
+                className="w-full px-3.5 py-2.5 rounded-md bg-[#1b120c] border-2 border-[#523722] text-sm font-bold text-[#f6ead3] focus:border-[#f0c46c] outline-none"
+                placeholder="Nome do projeto"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  onClick={() => setRenamingProject(null)}
+                  className="px-4 py-2 rounded-md bg-[#1b120c] hover:bg-[#38271c] border border-[#523722] text-xs font-bold text-[#cbb292]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={commitRenameProject}
+                  className="px-4 py-2 rounded-md bg-[var(--accent-color)] border border-[#f0c46c] hover:brightness-110 text-xs font-black text-[#fff6e3]"
+                >
+                  Salvar Nome
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
         )}
 
+        {/* Modal Centralizado de Opções/Configurações do Projeto (corrige menu cortado da folha!) */}
+        {openMenuId && (() => {
+          const p = savedProjects.find(proj => proj.id === openMenuId);
+          if (!p) return null;
+          return (
+            <motion.div
+              key="project-config-modal"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.14 }}
+              className="fixed inset-0 z-[210] flex items-center justify-center p-4 bg-black/80"
+              onClick={() => setOpenMenuId(null)}
+            >
+              <motion.div
+                initial={{ scale: 0.94, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.94, opacity: 0, y: 12 }}
+                className="pixel-floating-panel w-full max-w-md rounded-lg overflow-hidden flex flex-col max-h-[90vh]"
+                onClick={e => e.stopPropagation()}
+              >
+                {/* Header com preview do projeto */}
+                <div className="px-5 py-3.5 border-b-2 border-[#523722] bg-[#362417] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded border-2 border-[#8b5a2b] checkerboard-bg flex items-center justify-center overflow-hidden shrink-0">
+                      {p.thumbnail ? (
+                        <img src={p.thumbnail} alt={p.name} className="w-full h-full object-contain image-pixelated" />
+                      ) : (
+                        <Palette size={18} className="text-[#f5c258]" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[9px] font-bold uppercase text-[#f5c258] tracking-widest">
+                        Configurações da Folha
+                      </span>
+                      <h3 className="text-sm font-black text-[#f6ead3] truncate">
+                        {p.name} ({p.width}×{p.height})
+                      </h3>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setOpenMenuId(null)}
+                    className="p-2 bg-[#1b120c] hover:bg-[#5c201b] text-[#d8c29d] hover:text-[#fff6e3] border border-[#523722] rounded transition-colors shrink-0"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
 
+                <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+                  {/* Abrir Direto */}
+                  <button
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      openProjectWithTransition(p);
+                    }}
+                    className="w-full py-3 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] border-2 border-[#f0c46c] rounded-md font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_3px_0_#090503]"
+                  >
+                    <Play size={15} className="fill-current" /> Abrir Desenho no Editor
+                  </button>
+
+                  {/* Exportar PNG */}
+                  <div className="p-3 bg-[#1b120c] rounded-md border-2 border-[#523722] space-y-2">
+                    <div className="text-[11px] font-bold text-[#f5c258] uppercase tracking-wider flex items-center gap-1.5">
+                      <FileImage size={13} /> Exportar PNG Transparente
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button onClick={() => { downloadProject(p, 'png'); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[var(--accent-color)] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1"><Download size={12} /> Original</button>
+                      <button onClick={() => { downloadProject(p, 'png', 1); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[var(--accent-color)] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1"><Download size={12} /> 1080p</button>
+                      <button onClick={() => { downloadProject(p, 'png', 4); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[var(--accent-color)] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1"><Download size={12} /> 4K</button>
+                    </div>
+                  </div>
+
+                  {/* Exportar JPG */}
+                  <div className="p-3 bg-[#1b120c] rounded-md border-2 border-[#523722] space-y-2">
+                    <div className="text-[11px] font-bold text-[#f5c258] uppercase tracking-wider flex items-center gap-1.5">
+                      <ImageIcon size={13} /> Exportar JPG
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button onClick={() => { downloadProject(p, 'jpeg'); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[var(--accent-color)] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1"><Download size={12} /> Original</button>
+                      <button onClick={() => { downloadProject(p, 'jpeg', 1); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[var(--accent-color)] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1"><Download size={12} /> 1080p</button>
+                      <button onClick={() => { downloadProject(p, 'jpeg', 4); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[var(--accent-color)] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1"><Download size={12} /> 4K</button>
+                    </div>
+                  </div>
+
+                  {/* GIF Animado (se aplicável) */}
+                  {p.frames && p.frames.length > 1 && (
+                    <div className="p-3 bg-[#1b120c] rounded-md border-2 border-[#523722] space-y-2">
+                      <div className="text-[11px] font-bold text-[#86efac] uppercase tracking-wider flex items-center gap-1.5">
+                        <Film size={13} /> Exportar GIF Animado
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button onClick={() => { downloadGif(p); setOpenMenuId(null); }} disabled={exportingId === p.id} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[#163a24] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1 disabled:opacity-50"><Film size={12} /> Original</button>
+                        <button onClick={() => { downloadGif(p, 1); setOpenMenuId(null); }} disabled={exportingId === p.id} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[#163a24] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1 disabled:opacity-50"><Film size={12} /> 1080p</button>
+                        <button onClick={() => { downloadGif(p, 4); setOpenMenuId(null); }} disabled={exportingId === p.id} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[#163a24] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1 disabled:opacity-50"><Film size={12} /> 4K</button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Compartilhar */}
+                  <div className="p-3 bg-[#1b120c] rounded-md border-2 border-[#523722] space-y-2">
+                    <div className="text-[11px] font-bold text-[#cbb292] uppercase tracking-wider flex items-center gap-1.5">
+                      <Share2 size={13} /> Compartilhar Arte
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button onClick={() => { shareProject(p, 'png'); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[#362417] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1.5"><FileImage size={13} /> Enviar PNG</button>
+                      <button onClick={() => { shareProject(p, 'jpeg'); setOpenMenuId(null); }} className="py-2 text-xs font-bold bg-[#241811] hover:bg-[#362417] text-[#f6ead3] rounded border border-[#523722] flex items-center justify-center gap-1.5"><ImageIcon size={13} /> Enviar JPG</button>
+                    </div>
+                  </div>
+
+                  {/* Ações do Projeto */}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <button onClick={() => { duplicateProject(p.id); setOpenMenuId(null); }} className="py-2.5 text-xs font-bold text-[#f6ead3] bg-[#241811] hover:bg-[#362417] rounded-md border-2 border-[#523722] flex flex-col items-center justify-center gap-1"><Copy size={14} /><span>Duplicar</span></button>
+                    <button onClick={() => { const id = p.id; setOpenMenuId(null); renameProject(id); }} className="py-2.5 text-xs font-bold text-[#f5c258] bg-[#241811] hover:bg-[#362417] rounded-md border-2 border-[#523722] flex flex-col items-center justify-center gap-1"><Pencil size={14} /><span>Renomear</span></button>
+                    <button onClick={() => { deleteProject(p.id); setOpenMenuId(null); }} className="py-2.5 text-xs font-bold text-[#fca5a5] bg-[#361614] hover:bg-[#5c201b] rounded-md border-2 border-[#7f1d1d] flex flex-col items-center justify-center gap-1"><Trash2 size={14} /><span>Excluir</span></button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
+
+      <DrawingTipsModal
+        isOpen={showTutorials}
+        onClose={() => setShowTutorials(false)}
+        onStartInteractiveTour={() => setIsTutorialOpen(true)}
+      />
 
       <OnboardingTutorial 
         isOpen={isTutorialOpen} 
@@ -2791,323 +2879,47 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
         mode="menu" 
       />
 
-
-      {/* ========== PRO FEATURES MODAL ========== */}
-      <AnimatePresence>
-        {showProModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => setShowProModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 30 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 30 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-gradient-to-b from-[#1a1a2e] to-[#16213e] rounded-[32px] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl border border-yellow-400/20"
-              onClick={e => e.stopPropagation()}
-            >
-              {/* Header */}
-              <div className="relative p-8 pb-4 text-center">
-                <button onClick={() => setShowProModal(false)} className="absolute top-4 right-4 p-2 text-white/40 hover:text-white transition-colors">
-                  <X size={24} />
-                </button>
-                <motion.div
-                  animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.1, 1] }}
-                  transition={{ duration: 3, repeat: Infinity }}
-                  className="w-20 h-20 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-[24px] flex items-center justify-center mx-auto mb-4 shadow-[0_0_40px_rgba(251,191,36,0.4)]"
-                >
-                  <Star size={40} className="text-black fill-black" />
-                </motion.div>
-                <h2 className="text-2xl font-black text-white">DragonArt PRO</h2>
-                <p className="text-sm text-yellow-300/60 font-bold mt-1">Desbloqueie todo o poder criativo</p>
-              </div>
-
-              {/* Features List (Com trava interativa) */}
-              <div className="px-6 pb-4 space-y-2.5">
-                <p className="text-[11px] text-white/50 text-center font-bold mb-1">
-                  Clique em qualquer recurso abaixo para desbloquear nos planos:
-                </p>
-                {[
-                  { icon: '📐', title: 'Exportação HD / 4K / 8K / 16K', desc: 'Exporte suas artes em altíssima resolução para impressão e portfólio profissional' },
-                  { icon: '✨', title: 'Sem Marca D\'água', desc: 'Suas artes limpas, sem nenhum logo sobreposto nas exportações' },
-                  { icon: '🏅', title: 'Selos PRO Exclusivos', desc: 'Selos animados com efeitos de brilho para destacar seu perfil na comunidade' },
-                  { icon: '📚', title: 'Camadas Ilimitadas', desc: 'Sem limite de layers por frame, trabalhe com composições complexas' },
-                  { icon: '🎬', title: 'GIF HD / 4K', desc: 'Exporte suas animações em alta definição com qualidade profissional' },
-                  { icon: '🖼️', title: 'Sprite Sheet HD', desc: 'Perfeito para game devs que precisam de assets em alta resolução' },
-                  { icon: '🎨', title: 'Efeitos Avançados', desc: 'Acesso a todos os filtros e efeitos de imagem premium' },
-                  { icon: '⚡', title: 'Prioridade de Suporte', desc: 'Atendimento prioritário e acesso antecipado a novas features' },
-                ].map((feature, i) => (
-                  <motion.div
-                    key={i}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                    onClick={() => {
-                      sound.playClick();
-                      setSelectedFeatureNotice(feature.title);
-                      if (plansSectionRef.current) {
-                        plansSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      }
-                    }}
-                    className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer group relative overflow-hidden ${
-                      selectedFeatureNotice === feature.title
-                        ? 'bg-yellow-400/20 border-yellow-400 shadow-md shadow-yellow-400/20 scale-[1.02]'
-                        : 'bg-white/[0.03] hover:bg-yellow-400/[0.08] border-white/5 hover:border-yellow-400/30'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <span className="text-xl shrink-0 mt-0.5 group-hover:scale-110 transition-transform">{feature.icon}</span>
-                      <div>
-                        <h4 className="font-black text-white text-xs group-hover:text-yellow-300 transition-colors">{feature.title}</h4>
-                        <p className="text-[10px] text-white/40 font-bold mt-0.5 leading-relaxed">{feature.desc}</p>
-                      </div>
-                    </div>
-                    <span className="px-2 py-1 bg-yellow-400/10 border border-yellow-400/30 text-yellow-300 text-[9px] font-black rounded-lg shrink-0 flex items-center gap-1 group-hover:bg-yellow-400 group-hover:text-black transition-all">
-                      <Lock size={10} />
-                      REQUER PRO
-                    </span>
-                  </motion.div>
-                ))}
-              </div>
-
-              {/* Seletor de Planos Promocionais Estratégicos */}
-              <div ref={plansSectionRef} className="px-6 pb-5 space-y-3">
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-yellow-400 bg-yellow-400/10 px-3 py-0.5 rounded-full border border-yellow-400/20">
-                    ⚡ OFERTA PROMOCIONAL DE LANÇAMENTO
-                  </span>
-                  <h4 className="text-xs font-black uppercase text-white tracking-wider">Escolha o seu Plano Promocional</h4>
-                </div>
-
-                {selectedFeatureNotice && (
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.95 }} 
-                    animate={{ opacity: 1, scale: 1 }} 
-                    className="p-3 bg-gradient-to-r from-yellow-400/20 via-amber-500/25 to-yellow-400/20 border border-yellow-400/60 rounded-2xl text-center shadow-lg"
-                  >
-                    <p className="text-xs font-black text-yellow-300 flex items-center justify-center gap-1.5">
-                      <span>🔓</span> Para liberar <span className="underline decoration-amber-400">{selectedFeatureNotice}</span>, escolha um plano abaixo:
-                    </p>
-                  </motion.div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Plano Mensal */}
-                  <div 
-                    onClick={() => {
-                      window.open(CONFIG.STRIPE_PRO_LINK, '_blank');
-                      setShowProModal(false);
-                    }}
-                    className="p-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/10 hover:border-yellow-400/50 transition-all cursor-pointer flex flex-col justify-between gap-3 group relative"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase text-white/50 tracking-wider">Assinatura Mensal</span>
-                        <span className="text-[10px] text-white/30 line-through font-bold">R$ 29,90</span>
-                      </div>
-                      <div className="text-xl font-black text-white mt-1">
-                        R$ 14,90 <span className="text-xs text-white/40 font-normal">/mês</span>
-                      </div>
-                      <p className="text-[10px] text-white/40 mt-1 leading-tight">Renovação mensal flexível. Cancele quando quiser.</p>
-                    </div>
-                    <button className="w-full py-2 bg-white/10 group-hover:bg-yellow-400 group-hover:text-black text-white text-xs font-black rounded-xl transition-all uppercase tracking-wider">
-                      Assinar Mensal
-                    </button>
-                  </div>
-
-                  {/* Plano Vitalício - Estratégico & Recomendado */}
-                  <div 
-                    onClick={() => {
-                      window.open(CONFIG.STRIPE_PRO_LINK, '_blank');
-                      setShowProModal(false);
-                    }}
-                    className={`p-4 bg-gradient-to-br from-yellow-400/20 via-amber-500/25 to-yellow-500/20 hover:from-yellow-400/30 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 relative overflow-hidden shadow-xl group ${
-                      selectedFeatureNotice ? 'border-yellow-400 animate-pulse shadow-yellow-400/40 scale-[1.02]' : 'border-yellow-400/70'
-                    }`}
-                  >
-                    <div className="absolute top-0 right-0 bg-gradient-to-r from-yellow-400 to-amber-500 text-black text-[8px] font-black px-2 py-0.5 rounded-bl-lg uppercase tracking-widest shadow-md">
-                      MAIS VENDIDO (80% OFF)
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between pr-14">
-                        <span className="text-[10px] font-black uppercase text-yellow-300 tracking-wider flex items-center gap-1">
-                          👑 Acesso Vitalício
-                        </span>
-                        <span className="text-[10px] text-amber-200/40 line-through font-bold">R$ 299,00</span>
-                      </div>
-                      <div className="text-2xl font-black text-amber-300 mt-1">
-                        R$ 49,90 <span className="text-xs text-amber-200/60 font-normal">único</span>
-                      </div>
-                      <p className="text-[10px] text-amber-100/80 mt-1 font-bold leading-tight">
-                        Pague 1x e use <span className="text-yellow-300 underline">PARA SEMPRE</span>. Sem mensalidades!
-                      </p>
-                    </div>
-                    <button className="w-full py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 text-black text-xs font-black rounded-xl shadow-lg group-hover:scale-105 transition-all uppercase tracking-wider flex items-center justify-center gap-1">
-                      <span>Garantir Vitalício</span> 🚀
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Modal */}
-              <div className="p-6 pt-0">
-                <p className="text-center text-[10px] text-white/30 font-bold">Pagamento 100% seguro via Stripe • Acesso instantâneo às funções PRO</p>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ========== THEME PREVIEW OVERLAY ========== */}
-      <AnimatePresence>
-        {previewTheme && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[10000] flex flex-col"
-            style={{ backgroundColor: previewTheme.colors.bgApp }}
-          >
-            {/* Simulated editor background to show how the theme looks */}
-            <div className="flex-1 relative overflow-hidden">
-              {/* Top bar simulation */}
-              <div className="h-12 flex items-center px-4 gap-3" style={{ backgroundColor: previewTheme.colors.bgSurface, borderBottom: `1px solid ${previewTheme.colors.borderSubtle}` }}>
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: previewTheme.colors.accentColor }} />
-                <div className="h-2 w-20 rounded-full" style={{ backgroundColor: previewTheme.colors.bgElement }} />
-                <div className="flex-1" />
-                <div className="h-2 w-16 rounded-full" style={{ backgroundColor: previewTheme.colors.bgElement }} />
-              </div>
-
-              {/* Canvas area */}
-              <div className="flex-1 flex items-center justify-center p-8" style={{ backgroundColor: previewTheme.colors.bgApp }}>
-                {/* White drawing sheet */}
-                <div className="w-[280px] h-[280px] bg-white rounded-lg shadow-2xl relative" style={{ boxShadow: `0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px ${previewTheme.colors.borderSubtle}` }}>
-                  {/* Simple pixel art grid preview */}
-                  <div className="absolute inset-4 grid grid-cols-8 grid-rows-8 gap-px opacity-10">
-                    {Array.from({ length: 64 }).map((_, i) => (
-                      <div key={i} className="bg-gray-300" />
-                    ))}
-                  </div>
-                  {/* Simple pixel art drawing */}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <svg width="120" height="120" viewBox="0 0 8 8" style={{ imageRendering: 'pixelated' }}>
-                      {/* Dragon silhouette */}
-                      <rect x="3" y="0" width="2" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="2" y="1" width="4" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="1" y="2" width="6" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="2" y="3" width="4" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="3" y="4" width="2" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="2" y="5" width="1" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="5" y="5" width="1" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="1" y="6" width="2" height="1" fill={previewTheme.colors.accentColor} />
-                      <rect x="5" y="6" width="2" height="1" fill={previewTheme.colors.accentColor} />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom panel simulation */}
-              <div className="h-14 flex items-center justify-center gap-4 px-4" style={{ backgroundColor: previewTheme.colors.bgPanel, borderTop: `1px solid ${previewTheme.colors.borderSubtle}` }}>
-                {[1,2,3,4,5].map(i => (
-                  <div key={i} className="w-8 h-8 rounded-lg" style={{ backgroundColor: previewTheme.colors.bgElement }} />
-                ))}
-              </div>
-
-              {/* Theme name badge */}
-              <motion.div
-                initial={{ y: -20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.2 }}
-                className="absolute top-16 left-1/2 -translate-x-1/2 px-5 py-2 rounded-full shadow-xl flex items-center gap-2"
-                style={{ backgroundColor: previewTheme.colors.bgPanel, border: `1px solid ${previewTheme.colors.borderStrong}` }}
-              >
-                <Palette size={14} style={{ color: previewTheme.colors.accentColor }} />
-                <span className="text-sm font-black" style={{ color: previewTheme.colors.textPrimary }}>{previewTheme.name}</span>
-              </motion.div>
-            </div>
-
-            {/* Purchase overlay at bottom */}
-            <motion.div
-              initial={{ y: 80, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.15, type: 'spring', damping: 25, stiffness: 300 }}
-              className="absolute bottom-0 left-0 right-0 p-5 pb-8"
-              style={{ background: `linear-gradient(to top, ${previewTheme.colors.bgApp} 60%, transparent)` }}
-            >
-              <div className="max-w-md mx-auto flex flex-col gap-3">
-                <div className="text-center">
-                  <p className="text-xs font-bold opacity-60" style={{ color: previewTheme.colors.textSecondary }}>Este tema requer</p>
-                  <h3 className="text-xl font-black flex items-center justify-center gap-2" style={{ color: previewTheme.colors.textPrimary }}>
-                    <Star size={20} className="fill-yellow-400 text-yellow-400" /> Dragon Art PRO
-                  </h3>
-                </div>
-                <motion.button
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => {
-                    cancelThemePreview();
-                    setPreviewTheme(null);
-                    setShowSettings(false);
-                    setShowProModal(true);
-                  }}
-                  className="w-full p-4 bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 rounded-2xl text-black font-black text-base shadow-[0_0_30px_rgba(251,191,36,0.3)] flex items-center justify-center gap-2 active:scale-95 transition-all"
-                >
-                  <Star size={18} className="fill-black" /> DESBLOQUEAR TODOS OS TEMAS
-                </motion.button>
-                <button
-                  onClick={cancelThemePreview}
-                  className="w-full p-3 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2 hover:bg-white/10"
-                  style={{ color: previewTheme.colors.textMuted }}
-                >
-                  <X size={16} /> Voltar às configurações
-                </button>
-              </div>
-            </motion.div>
-
-            {/* Close button at top */}
-            <motion.button
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.3 }}
-              onClick={cancelThemePreview}
-              className="absolute top-4 right-4 w-10 h-10 rounded-full flex items-center justify-center transition-colors hover:bg-white/10"
-              style={{ backgroundColor: `${previewTheme.colors.bgPanel}cc`, color: previewTheme.colors.textPrimary }}
-            >
-              <X size={20} />
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Avatar Picker Modal */}
+      {/* Avatar Picker Modal - TODOS OS AVATARES LIBERADOS FREE */}
       <AnimatePresence>
         {showAvatarPicker && (
           <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowAvatarPicker(false)} className="absolute inset-0 bg-black/90 backdrop-blur-md" />
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowAvatarPicker(false)} className="absolute inset-0 bg-black/85" />
             <motion.div 
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              initial={{ scale: 0.94, opacity: 0, y: 16 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="relative w-full max-w-lg bg-[var(--bg-panel)] rounded-[40px] border border-white/10 shadow-3xl overflow-hidden flex flex-col max-h-[85vh]"
+              exit={{ scale: 0.94, opacity: 0, y: 16 }}
+              className="relative w-full max-w-lg pixel-floating-panel rounded-lg overflow-hidden flex flex-col max-h-[85vh]"
             >
-              <div className="p-6 border-b border-white/5 flex items-center justify-between bg-white/5">
+              <div className="px-6 py-4 border-b-2 border-[#523722] flex items-center justify-between bg-[#362417]">
                 <div>
-                  <h3 className="text-xl font-black text-white uppercase tracking-tight">Escolha seu Avatar</h3>
-                  <p className="text-[10px] font-bold text-[var(--accent-color)] uppercase tracking-widest mt-0.5">Fotos Profissionais & Dinâmicas</p>
+                  <h3 className="font-pixel text-base text-[#f6ead3] uppercase tracking-tight">Escolha seu Avatar</h3>
+                  <p className="text-[11px] font-bold text-[#f5c258] uppercase tracking-widest mt-0.5">Todos os Avatares & GIFs Liberados</p>
                 </div>
-                <button onClick={() => setShowAvatarPicker(false)} className="w-10 h-10 flex items-center justify-center bg-white/5 hover:bg-red-500/20 hover:text-red-400 rounded-full transition-all">
-                  <X size={20} />
+                <button onClick={() => setShowAvatarPicker(false)} className="p-2 flex items-center justify-center bg-[#1b120c] hover:bg-[#5c201b] text-[#d8c29d] hover:text-[#fff6e3] border border-[#523722] rounded-md transition-all">
+                  <X size={18} />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                {/* Upload Custom Photo from Device */}
+                <div className="mb-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      avatarFileInputRef.current?.click();
+                    }}
+                    className="w-full p-3.5 bg-[#2a1c13] hover:bg-[#382519] text-[#f6ead3] rounded-md border-2 border-[#8b5a2b] hover:border-[#f0c46c] shadow-[0_3px_0_#090503] transition-all flex items-center justify-center gap-3 font-bold text-xs uppercase tracking-wider cursor-pointer"
+                  >
+                    <ImageIcon size={18} className="text-[#f5c258]" />
+                    <span>Enviar Foto da Galeria / PC</span>
+                  </button>
+                </div>
+
                 {/* Standard Avatars */}
                 <div className="mb-8">
-                  <h3 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                    <User size={14} /> Avatares Padrão
+                  <h3 className="text-xs font-black text-[#cbb292] uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <User size={14} /> Avatares Clássicos
                   </h3>
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                     {avatars.map((url, i) => (
@@ -3119,109 +2931,188 @@ export default function StartMenu({ onStart }: { onStart: (config: ProjectConfig
                           setProfileImage(url);
                           setShowAvatarPicker(false);
                           sound.playClick();
-                          
-                          localStorage.setItem('pixel_avatar', url);
+                          localStorage.setItem('pixel_profile_image', url);
+                          authService.updateProfile({ avatar_url: url }).catch(() => {});
                         }}
-                        className={`relative aspect-square rounded-2xl overflow-hidden border-2 transition-all ${
-                          profileImage === url ? 'border-[var(--accent-color)] ring-4 ring-[var(--accent-color)]/20' : 'border-white/5 opacity-60 hover:opacity-100'
+                        className={`relative aspect-square rounded-md overflow-hidden border-2 transition-all ${
+                          profileImage === url ? 'border-[#f0c46c] ring-2 ring-[#f5c258]' : 'border-[#523722] opacity-80 hover:opacity-100'
                         }`}
                       >
                         <img src={url} className="w-full h-full object-cover" />
-                        {profileImage === url && <div className="absolute inset-0 bg-[var(--accent-color)]/20 flex items-center justify-center"><Check className="text-white bg-[var(--accent-color)] rounded-full p-1" size={16} /></div>}
+                        {profileImage === url && <div className="absolute inset-0 bg-black/25 flex items-center justify-center"><Check className="text-[#140d08] bg-[#f5c258] rounded p-1" size={18} /></div>}
                       </motion.button>
                     ))}
                   </div>
                 </div>
 
-                {/* PRO Avatars */}
+                {/* Animated Avatars (Free!) */}
                 <div className="mb-4">
-                  <h3 className="text-xs font-black text-yellow-500 uppercase tracking-widest mb-4 flex items-center gap-2">
-                    <Star size={14} className="fill-yellow-500" /> Avatares Animados PRO
+                  <h3 className="text-xs font-black text-[#f5c258] uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <Sparkles size={14} /> Avatares Animados (Grátis)
                   </h3>
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                     {proAvatars.map((url, i) => (
                       <motion.button 
                         key={i} 
-                        whileHover={{ scale: isPro ? 1.05 : 1 }} 
-                        whileTap={{ scale: isPro ? 0.95 : 1 }} 
+                        whileHover={{ scale: 1.05 }} 
+                        whileTap={{ scale: 0.95 }} 
                         onClick={async () => { 
-                          if (isPro) {
-                            setProfileImage(url); 
-                            setShowAvatarPicker(false);
-                            sound.playClick(); 
-                            
-                            localStorage.setItem('pixel_avatar', url);
-                          } else {
-                            alert('Este avatar animado é exclusivo para membros PRO! 🌟');
-                          }
+                          setProfileImage(url); 
+                          setShowAvatarPicker(false);
+                          sound.playClick(); 
+                          localStorage.setItem('pixel_profile_image', url);
+                          authService.updateProfile({ avatar_url: url }).catch(() => {});
                         }}
-                        className={`relative aspect-square rounded-2xl overflow-hidden border-2 transition-all ${
-                          profileImage === url ? 'border-yellow-500 ring-4 ring-yellow-500/20' : 'border-white/5'
-                        } ${!isPro ? 'grayscale opacity-40' : 'hover:opacity-100'}`}
+                        className={`relative aspect-square rounded-md overflow-hidden border-2 transition-all ${
+                          profileImage === url ? 'border-[#f0c46c] ring-2 ring-[#f5c258]' : 'border-[#523722] hover:opacity-100'
+                        }`}
                       >
                         <img src={url} className="w-full h-full object-cover" />
-                        {!isPro && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                            <Lock size={16} className="text-white" />
-                          </div>
-                        )}
-                        {profileImage === url && <div className="absolute inset-0 bg-yellow-500/20 flex items-center justify-center"><Check className="text-white bg-yellow-500 rounded-full p-1" size={16} /></div>}
+                        {profileImage === url && <div className="absolute inset-0 bg-black/25 flex items-center justify-center"><Check className="text-[#140d08] bg-[#f5c258] rounded p-1" size={18} /></div>}
                       </motion.button>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div className="p-6 border-t border-white/5 bg-white/[0.02] flex items-center justify-center">
-                <p className="text-[10px] font-bold text-[var(--text-muted)] uppercase text-center max-w-xs">Essas fotos aparecem no seu perfil de artista.</p>
+              <div className="p-4 border-t-2 border-[#523722] bg-[#140d08] flex items-center justify-center">
+                <p className="text-[10px] font-bold text-[#cbb292] uppercase text-center">Essas fotos aparecem no seu perfil de artista.</p>
               </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
 
-      {/* Cinematic Transition Overlay */}
+      {/* Global File Inputs for Avatar Photo & Photo-to-Project Import */}
+      <input
+        type="file"
+        ref={avatarFileInputRef}
+        className="hidden"
+        accept="image/*"
+        onChange={handleCustomAvatarUpload}
+      />
+      <input
+        type="file"
+        ref={importPhotoProjectInputRef}
+        className="hidden"
+        accept="image/*"
+        onChange={handleImportPhotoAsProject}
+      />
+
+      {/* Modal Lixeira de Projetos Deletados */}
       <AnimatePresence>
-        {openingProject && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="fixed inset-0 bg-[#0a0a0c] z-[99999] flex flex-col items-center justify-center gap-5 backdrop-blur-3xl"
+        {showProjectTrash && (
+          <div
+            className="fixed inset-0 z-[230] flex items-center justify-center p-4 bg-black/80"
+            onClick={() => setShowProjectTrash(false)}
           >
             <motion.div
-              initial={{ scale: 0.8, rotate: -5 }}
-              animate={{ scale: 1.15, rotate: 0 }}
-              transition={{ duration: 0.8, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
-              className="relative p-4 bg-[var(--accent-color)]/10 rounded-3xl border border-[var(--accent-color)]/30 shadow-[0_0_50px_rgba(99,102,241,0.3)]"
+              initial={{ scale: 0.94, opacity: 0, y: 14 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.94, opacity: 0, y: 14 }}
+              className="pixel-floating-panel w-full max-w-lg max-h-[82vh] rounded-lg p-5 flex flex-col gap-4 text-[#f6ead3]"
+              onClick={(e) => e.stopPropagation()}
             >
-              <img 
-                src="/logo.png" 
-                alt="WyrmPIXEL Loading Logo" 
-                className="w-20 h-20 md:w-24 md:h-24 object-contain image-pixelated drop-shadow-[0_8px_16px_rgba(0,0,0,0.8)]" 
-              />
-            </motion.div>
-            
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-[var(--accent-color)] animate-ping" />
-                <span className="text-base font-black text-white tracking-widest uppercase" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                  Abrindo {openingProject.name}...
-                </span>
+              <div className="flex items-center justify-between border-b-2 border-[#523722] pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded bg-[#361614] border border-[#8c3b32] text-[#fca5a5]">
+                    <Trash2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="font-pixel text-xs sm:text-sm text-[#f6ead3] uppercase">
+                      Lixeira de Projetos ({trashedProjects.length})
+                    </h3>
+                    <p className="text-[10px] text-[#9c8262] font-bold">
+                      Restaure projetos apagados ou limpe a lixeira
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowProjectTrash(false)}
+                  className="p-1.5 bg-[#1b120c] hover:bg-[#38271c] border border-[#523722] rounded text-[#d8c29d] hover:text-[#fff6e3]"
+                >
+                  <X size={18} />
+                </button>
               </div>
-              <p className="text-xs font-semibold text-white/40">Preparando tela de desenho e camadas...</p>
-            </div>
-          </motion.div>
+
+              {trashedProjects.length === 0 ? (
+                <div className="py-12 text-center text-[#9c8262] flex flex-col items-center gap-2">
+                  <Trash2 size={40} className="opacity-25" />
+                  <p className="text-sm font-bold text-[#d8c29d]">Nenhum projeto na lixeira</p>
+                  <p className="text-[11px]">Projetos excluídos aparecerão aqui para restauração.</p>
+                </div>
+              ) : (
+                <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 custom-scrollbar">
+                  {trashedProjects.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-md bg-[#1b120c] border-2 border-[#523722]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded bg-white/10 border border-[#523722] overflow-hidden shrink-0 flex items-center justify-center">
+                          {p.thumbnail ? (
+                            <img src={p.thumbnail} alt={p.name} className="w-full h-full object-contain image-pixelated" />
+                          ) : (
+                            <Palette size={20} className="text-[#9c8262]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-[#f6ead3] truncate">{p.name}</div>
+                          <div className="text-[10px] text-[#9c8262] font-bold">
+                            {p.width}×{p.height}px • Apagado às {new Date(p.deletedAt).toLocaleTimeString()}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => restoreTrashedProject(p.id)}
+                          className="px-2.5 py-1.5 rounded bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] text-[10px] font-black uppercase border border-[#f0c46c] shadow-[0_2px_0_#090503]"
+                        >
+                          Restaurar
+                        </button>
+                        <button
+                          onClick={() => removeTrashedForever(p.id)}
+                          title="Excluir permanentemente"
+                          className="p-1.5 rounded bg-[#291312] hover:bg-[#5c201b] text-[#fca5a5] border border-[#7f1d1d]"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {trashedProjects.length > 0 && (
+                <div className="pt-3 border-t-2 border-[#523722]">
+                  <button
+                    onClick={emptyProjectTrash}
+                    className="w-full py-2.5 rounded-md bg-[#361614] hover:bg-[#5c201b] text-[#fca5a5] border-2 border-[#7f1d1d] font-black text-xs uppercase flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Trash2 size={15} /> Limpar Lixeira de Projetos
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
-      {/* Modal do Livro E-Book de Pixel Art */}
-      <EbookModal 
-        isOpen={showEbookModal} 
-        onClose={() => setShowEbookModal(false)} 
-        isPro={isPro}
-        onOpenProModal={() => setShowProModal(true)}
+      {/* Novo Sistema Completo de Pintura por Números (400 desenhos Pixela) */}
+      <PixelaModal
+        isOpen={showPaintingsModal}
+        onClose={() => {
+          setShowPaintingsModal(false);
+          setSelectedPaintingId(null);
+        }}
+        initialDrawingId={selectedPaintingId}
+      />
+
+      {/* Estúdio Interativo Pixel Art Voxel 3D */}
+      <VoxelStudioModal
+        isOpen={showVoxelStudio}
+        onClose={() => setShowVoxelStudio(false)}
+        initialPreset={voxelPreset}
       />
     </div>
   );

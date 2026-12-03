@@ -207,15 +207,15 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({
                     <button
                       key={c.hex}
                       onClick={() => { sound.playClick(); setOutlineColor(c.hex); }}
-                      className={`relative w-10 h-10 rounded-full border-2 transition-all duration-300 group hover:scale-110 active:scale-95 ${
+                      className={`relative w-10 h-10 rounded-md border-2 transition-all duration-150 group hover:scale-105 active:scale-95 ${
                         outlineColor.toLowerCase() === c.hex.toLowerCase() 
-                          ? 'border-white ring-4 ring-white/10 shadow-[0_0_20px_rgba(255,255,255,0.2)]' 
-                          : 'border-white/10 hover:border-white/30'
+                          ? 'border-[#f0c46c] shadow-[0_2px_0_#090503]' 
+                          : 'border-[#523722] hover:border-[#8b5a2b]'
                       }`}
                       style={{ backgroundColor: c.hex }}
                       title={c.name}
                     >
-                      <div className={`absolute inset-0 rounded-full border-2 border-black/20 ${outlineColor.toLowerCase() === c.hex.toLowerCase() ? 'opacity-100' : 'opacity-0'}`}></div>
+                      <div className={`absolute inset-0 rounded border-2 border-[#120a06]/60 ${outlineColor.toLowerCase() === c.hex.toLowerCase() ? 'opacity-100' : 'opacity-0'}`}></div>
                     </button>
                   ))}
                 </div>
@@ -226,10 +226,10 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({
             <div className="grid grid-cols-2 gap-4">
               <button 
                 onClick={() => { sound.playClick(); setOutlineInside(!outlineInside); }}
-                className={`p-4 rounded-3xl border transition-all duration-300 flex flex-col items-center gap-3 relative overflow-hidden group ${
+                className={`p-4 rounded-md border-2 transition-all duration-150 flex flex-col items-center gap-3 relative overflow-hidden group ${
                   outlineInside 
-                    ? 'bg-blue-600/20 border-blue-500/50 text-blue-400' 
-                    : 'bg-white/5 border-white/5 text-white/30 hover:bg-white/10'
+                    ? 'bg-[#213838] border-[#4d8888] text-[#bfe3e3]' 
+                    : 'bg-[#1b120c] border-[#523722] text-[#9c8262] hover:bg-[#332318] hover:text-[#f6ead3]'
                 }`}
               >
                 <div className="absolute -right-4 -bottom-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -238,16 +238,16 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({
                 <Maximize2 size={24} />
                 <div className="flex flex-col items-center">
                   <span className="text-[10px] font-black uppercase tracking-widest">Posição</span>
-                  <span className="text-[8px] font-bold opacity-60 uppercase">{outlineInside ? 'Interno' : 'Externo'}</span>
+                  <span className="text-[8px] font-bold opacity-70 uppercase">{outlineInside ? 'Interno' : 'Externo'}</span>
                 </div>
               </button>
 
               <button 
                 onClick={() => { sound.playClick(); setOutline8Dir(!outline8Dir); }}
-                className={`p-4 rounded-3xl border transition-all duration-300 flex flex-col items-center gap-3 relative overflow-hidden group ${
+                className={`p-4 rounded-md border-2 transition-all duration-150 flex flex-col items-center gap-3 relative overflow-hidden group ${
                   outline8Dir 
-                    ? 'bg-purple-600/20 border-purple-500/50 text-purple-400' 
-                    : 'bg-white/5 border-white/5 text-white/30 hover:bg-white/10'
+                    ? 'bg-[#352142] border-[#755c8f] text-[#dfc9f0]' 
+                    : 'bg-[#1b120c] border-[#523722] text-[#9c8262] hover:bg-[#332318] hover:text-[#f6ead3]'
                 }`}
               >
                 <div className="absolute -right-4 -bottom-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -275,76 +275,76 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <div className="flex items-center gap-2 text-yellow-500">
+                <div className="flex items-center gap-2 text-[#f5c258]">
                   <Sun size={14} />
                   <span className="text-[10px] font-black uppercase tracking-widest">Brilho</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button 
                     onClick={() => { sound.playClick(); setBrightness(0); }}
-                    className="text-[8px] font-black text-white/30 hover:text-white uppercase"
+                    className="text-[8px] font-black text-[#9c8262] hover:text-[#f6ead3] uppercase"
                   >
                     Reset
                   </button>
-                  <span className="text-[10px] font-black text-white bg-white/5 px-2 py-1 rounded-md min-w-[40px] text-center">{brightness}%</span>
+                  <span className="text-[10px] font-black text-[#f6ead3] bg-[#1b120c] border border-[#523722] px-2 py-1 rounded min-w-[40px] text-center">{brightness}%</span>
                 </div>
               </div>
               <input 
                 type="range" min="-100" max="100" value={brightness}
                 onChange={(e) => setBrightness(parseInt(e.target.value))}
-                className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-yellow-500"
+                className="w-full h-1.5 bg-[#1b120c] rounded appearance-none cursor-pointer accent-[#c9721c]"
               />
             </div>
 
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <div className="flex items-center gap-2 text-blue-500">
+                <div className="flex items-center gap-2 text-[#84acd9]">
                   <Contrast size={14} />
                   <span className="text-[10px] font-black uppercase tracking-widest">Contraste</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button 
                     onClick={() => { sound.playClick(); setContrast(0); }}
-                    className="text-[8px] font-black text-white/30 hover:text-white uppercase"
+                    className="text-[8px] font-black text-[#9c8262] hover:text-[#f6ead3] uppercase"
                   >
                     Reset
                   </button>
-                  <span className="text-[10px] font-black text-white bg-white/5 px-2 py-1 rounded-md min-w-[40px] text-center">{contrast}%</span>
+                  <span className="text-[10px] font-black text-[#f6ead3] bg-[#1b120c] border border-[#523722] px-2 py-1 rounded min-w-[40px] text-center">{contrast}%</span>
                 </div>
               </div>
               <input 
                 type="range" min="-100" max="100" value={contrast}
                 onChange={(e) => setContrast(parseInt(e.target.value))}
-                className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-blue-500"
+                className="w-full h-1.5 bg-[#1b120c] rounded appearance-none cursor-pointer accent-[#5478a8]"
               />
             </div>
 
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <div className="flex items-center gap-2 text-pink-500">
+                <div className="flex items-center gap-2 text-[#e08989]">
                   <Palette size={14} />
                   <span className="text-[10px] font-black uppercase tracking-widest">Saturação</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button 
                     onClick={() => { sound.playClick(); setSaturation(0); }}
-                    className="text-[8px] font-black text-white/30 hover:text-white uppercase"
+                    className="text-[8px] font-black text-[#9c8262] hover:text-[#f6ead3] uppercase"
                   >
                     Reset
                   </button>
-                  <span className="text-[10px] font-black text-white bg-white/5 px-2 py-1 rounded-md min-w-[40px] text-center">{saturation}%</span>
+                  <span className="text-[10px] font-black text-[#f6ead3] bg-[#1b120c] border border-[#523722] px-2 py-1 rounded min-w-[40px] text-center">{saturation}%</span>
                 </div>
               </div>
               <input 
                 type="range" min="-100" max="100" value={saturation}
                 onChange={(e) => setSaturation(parseInt(e.target.value))}
-                className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-pink-500"
+                className="w-full h-1.5 bg-[#1b120c] rounded appearance-none cursor-pointer accent-[#b85050]"
               />
             </div>
 
             <button 
               onClick={handleApplyColorAdjust}
-              className="w-full py-4 bg-[var(--accent-color)] text-white rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-[var(--accent-color)]/30 hover:brightness-110 transition-all flex items-center justify-center gap-2"
+              className="w-full py-3.5 bg-[var(--accent-color)] text-[#fff6e3] rounded-md border-2 border-[#120a06] shadow-[inset_0_0_0_1px_#f0c46c,0_3px_0_#090503] font-black uppercase tracking-widest hover:brightness-110 active:translate-y-0.5 transition-all flex items-center justify-center gap-2"
             >
               <Check size={18} /> Confirmar Ajustes
             </button>
@@ -355,14 +355,14 @@ export const EffectsPanel: React.FC<EffectsPanelProps> = ({
           <div className="grid grid-cols-1 gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
             <button 
               onClick={handleApplyGrayscale}
-              className="group relative flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 transition-all text-left"
+              className="group relative flex items-center gap-4 p-4 bg-[#1b120c] hover:bg-[#332318] rounded-md border-2 border-[#523722] transition-all text-left"
             >
-              <div className="p-3 bg-gray-500/20 text-gray-400 rounded-xl group-hover:scale-110 transition-transform">
+              <div className="p-3 bg-[#2a1d14] border border-[#523722] text-[#d8c29d] rounded group-hover:scale-105 transition-transform">
                 <Layers size={24} />
               </div>
               <div className="flex-1">
-                <h3 className="text-[11px] font-black text-white uppercase tracking-tight">Tons de Cinza</h3>
-                <p className="text-[9px] text-white/40 font-medium">Remove todas as cores da camada mantendo a luminosidade.</p>
+                <h3 className="text-[11px] font-black text-[#f6ead3] uppercase tracking-tight">Tons de Cinza</h3>
+                <p className="text-[9px] text-[#9c8262] font-medium">Remove todas as cores da camada mantendo a luminosidade.</p>
               </div>
             </button>
             

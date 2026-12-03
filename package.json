@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "dragonart-studio",
   "private": true,
-  "version": "1.23.0",
+  "version": "1.24.0",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -16,8 +16,8 @@
     "fix": "node fix_encoding.js"
   },
   "build": {
-    "appId": "com.dragonart.wyrmpixel",
-    "productName": "WyrmPIXEL Studio",
+    "appId": "com.dragonart.app",
+    "productName": "DragonArt Studio",
     "directories": {
       "output": "release_desktop"
     },
@@ -42,6 +42,7 @@
     "@google/genai": "^1.29.0",
     "@supabase/supabase-js": "^2.110.8",
     "@tailwindcss/vite": "^4.1.14",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^5.0.4",
     "buffer": "^6.0.3",
     "file-saver": "^2.0.5",
@@ -56,6 +57,7 @@
     "react-colorful": "^5.6.1",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.15.0",
+    "three": "^0.187.0",
     "vite": "^6.2.0"
   },
   "devDependencies": {

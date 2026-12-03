@@ -19,42 +19,135 @@ export interface Theme {
 
 export const themes: Theme[] = [
   // ==========================================
-  // ✦ CORES GRATUITAS (OPACAS, LIMPAS E ELEGANTES)
+  // ✦ CORES GRATUITAS (OFICINA PIXEL ART RÚSTICA)
   // ==========================================
   {
     id: 'clean-dark',
-    name: 'Carvão Noturno',
-    colors: { bgApp: '#0e0e12', bgSurface: '#16161c', bgPanel: '#1e1e26', bgElement: '#282834', borderSubtle: '#2a2a38', borderStrong: '#3f3f52', textPrimary: '#ffffff', textSecondary: '#a0a5b5', textMuted: '#6b7280', accentColor: '#6366f1' }
+    name: 'Taberna Rústica',
+    colors: {
+      bgApp: '#140e0a',
+      bgSurface: '#1d140e',
+      bgPanel: '#281c14',
+      bgElement: '#38271c',
+      borderSubtle: '#523927',
+      borderStrong: '#8b5a2b',
+      textPrimary: '#f6ead3',
+      textSecondary: '#d8c29d',
+      textMuted: '#9c8262',
+      accentColor: '#c9721c',
+    },
   },
   {
     id: 'nord-slate',
-    name: 'Ardósia Elegante',
-    colors: { bgApp: '#151921', bgSurface: '#1e2430', bgPanel: '#262f3e', bgElement: '#313c4f', borderSubtle: '#2e384b', borderStrong: '#41506b', textPrimary: '#f0f4f8', textSecondary: '#9fb3c8', textMuted: '#627d98', accentColor: '#38bdf8' }
+    name: 'Ferro & Carvalho',
+    colors: {
+      bgApp: '#131110',
+      bgSurface: '#1d1917',
+      bgPanel: '#28221e',
+      bgElement: '#362e28',
+      borderSubtle: '#4d4138',
+      borderStrong: '#7a6350',
+      textPrimary: '#f2eadf',
+      textSecondary: '#cbbba8',
+      textMuted: '#8f7d6a',
+      accentColor: '#b36b3c',
+    },
   },
   {
     id: 'marfim-paper',
-    name: 'Papel Marfim',
-    colors: { bgApp: '#f5f4ef', bgSurface: '#ebe9e0', bgPanel: '#ffffff', bgElement: '#dfdcd0', borderSubtle: '#d8d4c5', borderStrong: '#c2bfae', textPrimary: '#1c1b18', textSecondary: '#4a473d', textMuted: '#787363', accentColor: '#d97706' }
+    name: 'Pergaminho Quente',
+    colors: {
+      bgApp: '#f3efe6',
+      bgSurface: '#e8e2d3',
+      bgPanel: '#fbf8f1',
+      bgElement: '#ddd5c3',
+      borderSubtle: '#cfc5b0',
+      borderStrong: '#b5a890',
+      textPrimary: '#231f1a',
+      textSecondary: '#4d453b',
+      textMuted: '#7d7263',
+      accentColor: '#d97706',
+    },
   },
   {
     id: 'emerald-dark',
-    name: 'Esmeralda Escura',
-    colors: { bgApp: '#08140e', bgSurface: '#0f2319', bgPanel: '#163324', bgElement: '#1f4532', borderSubtle: '#1b3e2d', borderStrong: '#2b5c43', textPrimary: '#ecfdf5', textSecondary: '#a7f3d0', textMuted: '#6ee7b7', accentColor: '#10b981' }
+    name: 'Bosque Rústico',
+    colors: {
+      bgApp: '#0d140f',
+      bgSurface: '#142018',
+      bgPanel: '#1c2b21',
+      bgElement: '#263a2c',
+      borderSubtle: '#35513d',
+      borderStrong: '#5b825b',
+      textPrimary: '#eef6ea',
+      textSecondary: '#c3d9be',
+      textMuted: '#839e82',
+      accentColor: '#5c9a57',
+    },
   },
   {
     id: 'sapphire-dark',
-    name: 'Safira Profunda',
-    colors: { bgApp: '#09101d', bgSurface: '#101a2e', bgPanel: '#172540', bgElement: '#203254', borderSubtle: '#1d2f50', borderStrong: '#2d4674', textPrimary: '#f0f7ff', textSecondary: '#bae6fd', textMuted: '#7dd3fc', accentColor: '#0284c7' }
+    name: 'Ardósia Noturna',
+    colors: {
+      bgApp: '#0e131a',
+      bgSurface: '#161e29',
+      bgPanel: '#1e2938',
+      bgElement: '#29374a',
+      borderSubtle: '#384b63',
+      borderStrong: '#5b7699',
+      textPrimary: '#edf3fa',
+      textSecondary: '#c2d1e5',
+      textMuted: '#8296b0',
+      accentColor: '#5685b8',
+    },
+  },
+  {
+    id: 'violet-studio',
+    name: 'Alquimia Antiga',
+    colors: {
+      bgApp: '#15101a',
+      bgSurface: '#1f1826',
+      bgPanel: '#292033',
+      bgElement: '#372b45',
+      borderSubtle: '#4c3c5e',
+      borderStrong: '#755c8f',
+      textPrimary: '#f4eefc',
+      textSecondary: '#d4c5e8',
+      textMuted: '#9987b0',
+      accentColor: '#8d66b3',
+    },
   },
   {
     id: 'burgundy-dark',
-    name: 'Vinho Nobre',
-    colors: { bgApp: '#14080c', bgSurface: '#220e14', bgPanel: '#30141d', bgElement: '#421b28', borderSubtle: '#3b1824', borderStrong: '#5c2638', textPrimary: '#fff0f3', textSecondary: '#fecdd3', textMuted: '#fda4af', accentColor: '#e11d48' }
+    name: 'Vinho & Couro',
+    colors: {
+      bgApp: '#170d0f',
+      bgSurface: '#241417',
+      bgPanel: '#301c1f',
+      bgElement: '#40262a',
+      borderSubtle: '#59343a',
+      borderStrong: '#874f57',
+      textPrimary: '#faecee',
+      textSecondary: '#e3c1c6',
+      textMuted: '#a87d84',
+      accentColor: '#b85050',
+    },
   },
   {
     id: 'clean-light',
-    name: 'Neve Pura',
-    colors: { bgApp: '#f8fafc', bgSurface: '#f1f5f9', bgPanel: '#ffffff', bgElement: '#e2e8f0', borderSubtle: '#cbd5e1', borderStrong: '#94a3b8', textPrimary: '#0f172a', textSecondary: '#334155', textMuted: '#64748b', accentColor: '#2563eb' }
+    name: 'Papel Claro',
+    colors: {
+      bgApp: '#eef2f7',
+      bgSurface: '#e2e8f0',
+      bgPanel: '#ffffff',
+      bgElement: '#d8e1ec',
+      borderSubtle: '#cbd5e1',
+      borderStrong: '#94a3b8',
+      textPrimary: '#0f172a',
+      textSecondary: '#334155',
+      textMuted: '#64748b',
+      accentColor: '#2563eb',
+    },
   },
 
   // ==========================================
@@ -65,57 +158,145 @@ export const themes: Theme[] = [
     name: 'Eclipse Roxo 🌌',
     isAnimated: true,
     animatedClass: 'theme-anim-purple-eclipse',
-    colors: { bgApp: '#0d0714', bgSurface: '#170c24', bgPanel: '#231238', bgElement: '#321950', borderSubtle: '#3b1d5e', borderStrong: '#7c3aed', textPrimary: '#ffffff', textSecondary: '#ddd6fe', textMuted: '#a78bfa', accentColor: '#a855f7' }
+    colors: {
+      bgApp: '#0c0714',
+      bgSurface: '#160d26',
+      bgPanel: '#211338',
+      bgElement: '#2e1b4d',
+      borderSubtle: '#3c2363',
+      borderStrong: '#7c3aed',
+      textPrimary: '#ffffff',
+      textSecondary: '#ddd6fe',
+      textMuted: '#a78bfa',
+      accentColor: '#a855f7',
+    },
   },
   {
     id: 'pro-aurora-borealis',
     name: 'Aurora Boreal ✨',
     isAnimated: true,
     animatedClass: 'theme-anim-aurora',
-    colors: { bgApp: '#061314', bgSurface: '#0b2426', bgPanel: '#103538', bgElement: '#184b50', borderSubtle: '#1d5b61', borderStrong: '#2dd4bf', textPrimary: '#f0fdf4', textSecondary: '#99f6e4', textMuted: '#5eead4', accentColor: '#14b8a6' }
+    colors: {
+      bgApp: '#061316',
+      bgSurface: '#0b2226',
+      bgPanel: '#103136',
+      bgElement: '#18474e',
+      borderSubtle: '#1e5861',
+      borderStrong: '#2dd4bf',
+      textPrimary: '#f0fdf4',
+      textSecondary: '#99f6e4',
+      textMuted: '#5eead4',
+      accentColor: '#14b8a6',
+    },
   },
   {
     id: 'pro-cyber-pulse',
     name: 'Pulso Cyberpunk ⚡',
     isAnimated: true,
     animatedClass: 'theme-anim-cyber-pulse',
-    colors: { bgApp: '#120418', bgSurface: '#20082c', bgPanel: '#300a42', bgElement: '#460e5f', borderSubtle: '#521070', borderStrong: '#f43f5e', textPrimary: '#ffffff', textSecondary: '#f472b6', textMuted: '#ec4899', accentColor: '#00f0ff' }
+    colors: {
+      bgApp: '#110619',
+      bgSurface: '#1e0b2b',
+      bgPanel: '#2b0f3e',
+      bgElement: '#3d1557',
+      borderSubtle: '#4d1a6e',
+      borderStrong: '#f43f5e',
+      textPrimary: '#ffffff',
+      textSecondary: '#fbcfe8',
+      textMuted: '#f472b6',
+      accentColor: '#22d3ee',
+    },
   },
   {
     id: 'pro-cosmic-nebula',
     name: 'Neblina Cósmica 🪐',
     isAnimated: true,
     animatedClass: 'theme-anim-cosmic-nebula',
-    colors: { bgApp: '#0b0a1a', bgSurface: '#14122e', bgPanel: '#1f1c46', bgElement: '#2b2762', borderSubtle: '#332e75', borderStrong: '#818cf8', textPrimary: '#f5f3ff', textSecondary: '#c7d2fe', textMuted: '#a5b4fc', accentColor: '#6366f1' }
+    colors: {
+      bgApp: '#0a0a1a',
+      bgSurface: '#13132e',
+      bgPanel: '#1c1c42',
+      bgElement: '#27275c',
+      borderSubtle: '#323275',
+      borderStrong: '#818cf8',
+      textPrimary: '#f5f3ff',
+      textSecondary: '#c7d2fe',
+      textMuted: '#a5b4fc',
+      accentColor: '#6366f1',
+    },
   },
   {
     id: 'pro-dragon-fire',
     name: 'Chama Dracônica 🔥',
     isAnimated: true,
     animatedClass: 'theme-anim-dragon-fire',
-    colors: { bgApp: '#170505', bgSurface: '#290909', bgPanel: '#3d0d0d', bgElement: '#571313', borderSubtle: '#661616', borderStrong: '#f97316', textPrimary: '#fff7ed', textSecondary: '#ffedd5', textMuted: '#fdba74', accentColor: '#ef4444' }
+    colors: {
+      bgApp: '#160706',
+      bgSurface: '#260c0a',
+      bgPanel: '#38120e',
+      bgElement: '#4f1914',
+      borderSubtle: '#61201a',
+      borderStrong: '#f97316',
+      textPrimary: '#fff7ed',
+      textSecondary: '#ffedd5',
+      textMuted: '#fdba74',
+      accentColor: '#f97316',
+    },
   },
   {
     id: 'pro-ocean-abyss',
     name: 'Abismo Oceânico 🌊',
     isAnimated: true,
     animatedClass: 'theme-anim-ocean-abyss',
-    colors: { bgApp: '#04121a', bgSurface: '#082130', bgPanel: '#0c3147', bgElement: '#124563', borderSubtle: '#155276', borderStrong: '#38bdf8', textPrimary: '#f0f9ff', textSecondary: '#bae6fd', textMuted: '#7dd3fc', accentColor: '#0ea5e9' }
+    colors: {
+      bgApp: '#05121c',
+      bgSurface: '#092030',
+      bgPanel: '#0e2e45',
+      bgElement: '#144061',
+      borderSubtle: '#184e75',
+      borderStrong: '#38bdf8',
+      textPrimary: '#f0f9ff',
+      textSecondary: '#bae6fd',
+      textMuted: '#7dd3fc',
+      accentColor: '#0ea5e9',
+    },
   },
   {
     id: 'pro-royal-gold',
     name: 'Ouro Imperador 👑',
     isAnimated: true,
     animatedClass: 'theme-anim-royal-gold',
-    colors: { bgApp: '#161104', bgSurface: '#261e07', bgPanel: '#382d0b', bgElement: '#4f3f10', borderSubtle: '#5e4b13', borderStrong: '#fbbf24', textPrimary: '#fffbeb', textSecondary: '#fef3c7', textMuted: '#fde68a', accentColor: '#f59e0b' }
+    colors: {
+      bgApp: '#141005',
+      bgSurface: '#241c09',
+      bgPanel: '#33280d',
+      bgElement: '#473812',
+      borderSubtle: '#594617',
+      borderStrong: '#fbbf24',
+      textPrimary: '#fffbeb',
+      textSecondary: '#fef3c7',
+      textMuted: '#fde68a',
+      accentColor: '#f59e0b',
+    },
   },
   {
     id: 'pro-matrix-flow',
     name: 'Fluxo Matriz 🧬',
     isAnimated: true,
     animatedClass: 'theme-anim-matrix-flow',
-    colors: { bgApp: '#021206', bgSurface: '#05220c', bgPanel: '#083312', bgElement: '#0c471a', borderSubtle: '#0f5820', borderStrong: '#22c55e', textPrimary: '#f0fdf4', textSecondary: '#bbf7d0', textMuted: '#86efac', accentColor: '#10b981' }
-  }
+    colors: {
+      bgApp: '#041208',
+      bgSurface: '#07210e',
+      bgPanel: '#0b3015',
+      bgElement: '#10451e',
+      borderSubtle: '#145726',
+      borderStrong: '#22c55e',
+      textPrimary: '#f0fdf4',
+      textSecondary: '#bbf7d0',
+      textMuted: '#86efac',
+      accentColor: '#22c55e',
+    },
+  },
 ];
 
 export const FREE_THEME_IDS: ReadonlySet<string> = new Set([
@@ -124,8 +305,9 @@ export const FREE_THEME_IDS: ReadonlySet<string> = new Set([
   'marfim-paper',
   'emerald-dark',
   'sapphire-dark',
+  'violet-studio',
   'burgundy-dark',
-  'clean-light'
+  'clean-light',
 ]);
 
 export function applyTheme(theme: Theme) {
@@ -155,9 +337,9 @@ export function applyTheme(theme: Theme) {
     'theme-anim-dragon-fire',
     'theme-anim-ocean-abyss',
     'theme-anim-royal-gold',
-    'theme-anim-matrix-flow'
+    'theme-anim-matrix-flow',
   ];
-  animClasses.forEach(c => body.classList.remove(c));
+  animClasses.forEach((c) => body.classList.remove(c));
 
   // Add animated class if PRO theme
   if (theme.isAnimated && theme.animatedClass) {

@@ -10,6 +10,22 @@ import {
   Wand2, Layers, RefreshCw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Eye as OnionEye, Scissors, Merge, Star, Bookmark, Sparkles, PenTool
 } from 'lucide-react';
 import { MiniCanvas } from './FramePanel';
+import {
+  PixelPencilIcon,
+  PixelEraserIcon,
+  PixelBucketIcon,
+  PixelPipetteIcon,
+  PixelGradientIcon,
+  PixelContourIcon,
+  PixelShapeIcon,
+  PixelSelectIcon,
+  PixelTextIcon,
+  PixelBlurIcon,
+  PixelSmudgeIcon,
+  PixelSprayIcon,
+  PixelHandIcon,
+  PixelGridIcon,
+} from '../PixelIcons';
 
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'erase-fill' | 'picker' | 'shape' | 'select' | 'hand' | 'text' | 'blur' | 'smudge' | 'airbrush' | 'batch' | 'gradient' | 'contour-fill' | 'trace';
 export type ShapeType = 'line' | 'rect' | 'circle' | 'rope';
@@ -266,10 +282,10 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
           props.sound.playClick();
           setShowMenu(prev => !prev);
         }}
-        className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+        className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer border ${
           isPerspectiveActive 
-            ? 'bg-[var(--accent-color)] text-white shadow-md' 
-            : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+            ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]' 
+            : 'bg-[#2a1d14] text-[#d8c29d] border-[#523722] hover:text-[#fff6e3] hover:bg-[#38271c]'
         }`}
         title="Perspectiva, Simetria (Vertical, Horizontal, Diagonais) e Guias 3D"
       >
@@ -285,21 +301,21 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute top-8 right-0 w-72 bg-[#252529]/95 backdrop-blur-xl border border-[#444] rounded-xl shadow-2xl z-50 p-3 flex flex-col gap-3 text-white"
+            className="absolute top-8 right-0 w-72 pixel-floating-panel rounded-lg z-50 p-3 flex flex-col gap-3 text-[#f6ead3]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+            <div className="flex items-center justify-between border-b border-[#523722] pb-1.5">
               <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-                <SplitSquareHorizontal size={14} className="text-indigo-400" /> Guias de Perspectiva & Simetria
+                <SplitSquareHorizontal size={14} className="text-[#f5c258]" /> Guias de Perspectiva & Simetria
               </span>
-              <button onClick={() => setShowMenu(false)} className="text-gray-400 hover:text-white">
+              <button onClick={() => setShowMenu(false)} className="text-[#d8c29d] hover:text-[#fff6e3]">
                 <X size={14} />
               </button>
             </div>
 
             {/* Linhas de Simetria Espelhada */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Simetria Espelhada:</span>
+              <span className="text-[10px] font-bold text-[#cbb292] uppercase tracking-wider">Simetria Espelhada:</span>
               <div className="grid grid-cols-2 gap-1.5">
                 {/* Vertical Y */}
                 <button
@@ -307,10 +323,10 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     props.sound.playClick();
                     props.setSymmetryX(prev => !prev);
                   }}
-                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border ${
+                  className={`py-1.5 px-2 rounded-md text-[10px] font-bold flex items-center gap-1.5 transition-all border-2 ${
                     props.symmetryX
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow'
-                      : 'bg-[#1a1a1f] border-[#333] text-gray-400 hover:text-white'
+                      ? 'bg-[var(--accent-color)] border-[#f0c46c] text-[#140d08] shadow-[0_2px_0_#090503]'
+                      : 'bg-[#1b120c] border-[#523722] text-[#cbb292] hover:text-[#f6ead3]'
                   }`}
                 >
                   <Merge size={12} /> Vertical (Em pé)
@@ -322,10 +338,10 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     props.sound.playClick();
                     props.setSymmetryY(prev => !prev);
                   }}
-                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border ${
+                  className={`py-1.5 px-2 rounded-md text-[10px] font-bold flex items-center gap-1.5 transition-all border-2 ${
                     props.symmetryY
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow'
-                      : 'bg-[#1a1a1f] border-[#333] text-gray-400 hover:text-white'
+                      ? 'bg-[var(--accent-color)] border-[#f0c46c] text-[#140d08] shadow-[0_2px_0_#090503]'
+                      : 'bg-[#1b120c] border-[#523722] text-[#cbb292] hover:text-[#f6ead3]'
                   }`}
                 >
                   <Merge size={12} className="rotate-90" /> Horizontal (Deitada)
@@ -337,10 +353,10 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     props.sound.playClick();
                     if (props.setSymmetryDiag1) props.setSymmetryDiag1(prev => !prev);
                   }}
-                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border ${
+                  className={`py-1.5 px-2 rounded-md text-[10px] font-bold flex items-center gap-1.5 transition-all border-2 ${
                     props.symmetryDiag1
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow'
-                      : 'bg-[#1a1a1f] border-[#333] text-gray-400 hover:text-white'
+                      ? 'bg-[var(--accent-color)] border-[#f0c46c] text-[#140d08] shadow-[0_2px_0_#090503]'
+                      : 'bg-[#1b120c] border-[#523722] text-[#cbb292] hover:text-[#f6ead3]'
                   }`}
                 >
                   <Merge size={12} className="rotate-45" /> Diagonal 1 (45°)
@@ -352,10 +368,10 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     props.sound.playClick();
                     if (props.setSymmetryDiag2) props.setSymmetryDiag2(prev => !prev);
                   }}
-                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border ${
+                  className={`py-1.5 px-2 rounded-md text-[10px] font-bold flex items-center gap-1.5 transition-all border-2 ${
                     props.symmetryDiag2
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow'
-                      : 'bg-[#1a1a1f] border-[#333] text-gray-400 hover:text-white'
+                      ? 'bg-[var(--accent-color)] border-[#f0c46c] text-[#140d08] shadow-[0_2px_0_#090503]'
+                      : 'bg-[#1b120c] border-[#523722] text-[#cbb292] hover:text-[#f6ead3]'
                   }`}
                 >
                   <Merge size={12} className="-rotate-45" /> Diagonal 2 (-45°)
@@ -365,8 +381,8 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
 
             {/* Linhas de Perspectiva 3D / Ponto de Fuga */}
             {props.setGuideLines && (
-              <div className="flex flex-col gap-1.5 border-t border-white/10 pt-2">
-                <div className="flex justify-between items-center text-[10px] font-bold text-gray-400 uppercase">
+              <div className="flex flex-col gap-1.5 border-t-2 border-[#523722] pt-2">
+                <div className="flex justify-between items-center text-[10px] font-bold text-[#cbb292] uppercase">
                   <span>Pontos de Fuga / Perspectiva 3D:</span>
                   {props.setGuideLinesVisible && (
                     <button
@@ -375,7 +391,7 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                         props.setGuideLinesVisible!(prev => !prev);
                       }}
                       className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase transition-all ${
-                        props.guideLinesVisible ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40' : 'text-gray-500 hover:text-white'
+                        props.guideLinesVisible ? 'bg-[var(--accent-color)]/20 text-[#f0c46c] border border-[#f0c46c]/40' : 'text-[#9c8262] hover:text-[#f6ead3]'
                       }`}
                     >
                       {props.guideLinesVisible ? 'Exibir ON' : 'Exibir OFF'}
@@ -388,9 +404,9 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     onClick={() => {
                       props.sound.playClick();
                       if (props.setGuideLinesVisible) props.setGuideLinesVisible(true);
-                      props.setGuideLines!(prev => [...prev, { id: Date.now().toString(), type: 'horizontal', position: 50, color: '#00d4ff' }]);
+                      props.setGuideLines!(prev => [...prev, { id: Date.now().toString(), type: 'horizontal', position: 50, color: '#f0c46c' }]);
                     }}
-                    className="py-1 rounded bg-[#1a1a1f] hover:bg-cyan-600 hover:text-white text-gray-300 text-[9px] font-bold border border-[#333] transition-all flex items-center justify-center gap-1"
+                    className="py-1 rounded bg-[#1b120c] hover:bg-[#362417] hover:text-[#f6ead3] text-[#cbb292] text-[9px] font-bold border border-[#523722] transition-all flex items-center justify-center gap-1"
                   >
                     <Plus size={10} /> Guia Horiz.
                   </button>
@@ -399,9 +415,9 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     onClick={() => {
                       props.sound.playClick();
                       if (props.setGuideLinesVisible) props.setGuideLinesVisible(true);
-                      props.setGuideLines!(prev => [...prev, { id: Date.now().toString(), type: 'vertical', position: 50, color: '#00d4ff' }]);
+                      props.setGuideLines!(prev => [...prev, { id: Date.now().toString(), type: 'vertical', position: 50, color: '#f0c46c' }]);
                     }}
-                    className="py-1 rounded bg-[#1a1a1f] hover:bg-cyan-600 hover:text-white text-gray-300 text-[9px] font-bold border border-[#333] transition-all flex items-center justify-center gap-1"
+                    className="py-1 rounded bg-[#1b120c] hover:bg-[#362417] hover:text-[#f6ead3] text-[#cbb292] text-[9px] font-bold border border-[#523722] transition-all flex items-center justify-center gap-1"
                   >
                     <Plus size={10} /> Guia Vert.
                   </button>
@@ -410,9 +426,9 @@ const DesktopPerspectiveMenu: React.FC<{ props: DesktopModeLayoutProps }> = ({ p
                     onClick={() => {
                       props.sound.playClick();
                       if (props.setGuideLinesVisible) props.setGuideLinesVisible(true);
-                      props.setGuideLines!(prev => [...prev, { id: Date.now().toString(), type: 'angle', position: 45, color: '#00d4ff', originX: 50, originY: 50 }]);
+                      props.setGuideLines!(prev => [...prev, { id: Date.now().toString(), type: 'angle', position: 45, color: '#f0c46c', originX: 50, originY: 50 }]);
                     }}
-                    className="py-1 rounded bg-[#1a1a1f] hover:bg-cyan-600 hover:text-white text-gray-300 text-[9px] font-bold border border-[#333] transition-all flex items-center justify-center gap-1"
+                    className="py-1 rounded bg-[#1b120c] hover:bg-[#362417] hover:text-[#f6ead3] text-[#cbb292] text-[9px] font-bold border border-[#523722] transition-all flex items-center justify-center gap-1"
                   >
                     <Plus size={10} /> Ponto Fuga
                   </button>
@@ -500,7 +516,7 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
   };
 
   return (
-    <div className="flex items-center h-[32px] sm:h-[28px] bg-[#1e1e23] border-b border-[#333] px-1 sm:px-2 relative z-50 shrink-0 overflow-x-auto hide-scrollbar w-full" ref={menuRef}>
+    <div className="flex items-center h-[32px] sm:h-[28px] bg-[#1d140e] border-b-2 border-[#523722] px-1 sm:px-2 relative z-50 shrink-0 overflow-x-auto hide-scrollbar w-full" ref={menuRef}>
       
       <div className="flex items-center shrink-0">
         {menus.map(menu => (
@@ -508,7 +524,7 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
             <button 
               onClick={() => handleMenuClick(menu.id)}
               className={`px-2 sm:px-3 h-[28px] text-[11px] sm:text-xs transition-colors flex items-center font-medium
-                ${activeMenu === menu.id ? 'bg-[#2d2d33] text-white border-l border-r border-t border-[#444] rounded-t-sm' : 'text-[#ccc] hover:bg-white/10 hover:text-white border border-transparent'}
+                ${activeMenu === menu.id ? 'bg-[#362417] text-[#fff6e3] border-l border-r border-t border-[#8b5a2b] rounded-t-sm' : 'text-[#d8c29d] hover:bg-[#2a1d14] hover:text-[#fff6e3] border border-transparent'}
               `}
             >
               {menu.label}
@@ -521,11 +537,11 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -5 }}
                   transition={{ duration: 0.1 }}
-                  className="absolute top-[28px] left-0 w-56 bg-[#2d2d33] border border-[#444] rounded-b-md shadow-2xl z-50 py-1"
+                  className="absolute top-[28px] left-0 w-56 bg-[#241811] border-2 border-[#120a06] shadow-[inset_0_0_0_1px_#8b5a2b,0_4px_0_#090503] rounded-b-md z-50 py-1"
                 >
                   {menu.items.map((item, idx) => {
                     if (item.divider) {
-                      return <div key={`div-${idx}`} className="h-px bg-[#444] my-1 mx-2" />;
+                      return <div key={`div-${idx}`} className="h-px bg-[#523722] my-1 mx-2" />;
                     }
                     return (
                       <button
@@ -533,11 +549,11 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                         onClick={() => !item.disabled && handleItemClick(item.action!)}
                         disabled={item.disabled}
                         className={`w-full px-3 h-[28px] flex items-center justify-between text-xs
-                          ${item.disabled ? 'text-[#666] cursor-not-allowed' : 'text-[#eee] hover:bg-blue-600 hover:text-white cursor-pointer'}
+                          ${item.disabled ? 'text-[#6e563f] cursor-not-allowed' : 'text-[#f6ead3] hover:bg-[var(--accent-color)] hover:text-[#fff6e3] cursor-pointer'}
                         `}
                       >
                         <span>{item.label}</span>
-                        {item.shortcut && <span className="text-[10px] opacity-60 ml-4 font-mono">{item.shortcut}</span>}
+                        {item.shortcut && <span className="text-[10px] opacity-75 ml-4 font-mono">{item.shortcut}</span>}
                       </button>
                     );
                   })}
@@ -557,7 +573,7 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               props.sound.playClick();
               props.setZenMode!(prev => !prev);
             }}
-            className="px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all bg-indigo-600/90 hover:bg-indigo-500 text-white shadow-md cursor-pointer shrink-0"
+            className="px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all bg-[#7c4816] hover:bg-[#9c5a16] text-[#fff6e3] border border-[#f0c46c] shadow-[0_2px_0_#090503] cursor-pointer shrink-0"
             title="Ocultar toda a Interface para Desenhar Limpo (Pressione a tecla Tab)"
           >
             <EyeOff size={12} />
@@ -572,10 +588,10 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               props.sound.playClick();
               props.setShowRightPanel!(prev => !prev);
             }}
-            className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+            className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shrink-0 cursor-pointer border ${
               props.showRightPanel !== false
-                ? 'bg-white/15 text-white'
-                : 'bg-white/5 text-gray-400 hover:text-white'
+                ? 'bg-[#362417] text-[#fff6e3] border-[#8b5a2b]'
+                : 'bg-[#2a1d14] text-[#9c8262] border-[#523722] hover:text-[#fff6e3]'
             }`}
             title="Mostrar ou Ocultar Painel Lateral de Camadas e Cores"
           >
@@ -621,26 +637,26 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
-                  className="absolute top-8 right-0 w-64 bg-[#1a1a1f] border border-[#444] shadow-[0_10px_30px_rgba(0,0,0,0.8)] rounded-xl z-50 overflow-hidden"
+                  className="absolute top-8 right-0 w-64 bg-[#241811] border-2 border-[#6e4826] shadow-[0_10px_30px_rgba(0,0,0,0.85)] rounded-lg z-50 overflow-hidden"
                 >
-                  <div className="p-2.5 border-b border-[#333] flex justify-between items-center bg-[#222227]">
-                    <span className="text-[10px] font-bold uppercase text-white tracking-widest">Imagens Fixadas</span>
+                  <div className="p-2.5 border-b-2 border-[#523722] flex justify-between items-center bg-[#362417]">
+                    <span className="text-[10px] font-bold uppercase text-[#f6ead3] tracking-widest">Imagens Fixadas</span>
                     <button 
                       onClick={() => document.getElementById('desktop-import-image')?.click()}
-                      className="p-1 bg-blue-600 hover:bg-blue-500 text-white rounded transition-colors"
+                      className="p-1 bg-[var(--accent-color)] hover:brightness-110 text-[#140d08] rounded border border-[#f5d799]/50 transition-colors"
                     >
                       <Plus size={14} />
                     </button>
                   </div>
                   <div className="max-h-64 overflow-y-auto custom-scrollbar p-2 space-y-2">
                     {props.referenceImages.map((ref) => (
-                      <div key={ref.id} className="p-2 bg-[#222227] rounded-lg border border-[#333] space-y-2">
+                      <div key={ref.id} className="p-2 bg-[#1b120c] rounded-md border-2 border-[#523722] space-y-2">
                         <div className="flex items-center gap-2">
-                          <img src={ref.url} alt="Ref" className="w-10 h-10 object-cover rounded bg-[#111]" />
+                          <img src={ref.url} alt="Ref" className="w-10 h-10 object-cover rounded border border-[#523722] bg-[#140d08]" />
                           <div className="flex-1 flex gap-1 justify-end">
                             <button
                               onClick={() => props.setReferenceImages && props.setReferenceImages((prev: any[]) => prev.map(r => r.id === ref.id ? { ...r, visible: !r.visible } : r))}
-                              className={`p-1.5 rounded transition-all ${ref.visible ? 'text-blue-400 bg-blue-500/10' : 'text-gray-500 hover:text-white bg-white/5'}`}
+                              className={`p-1.5 rounded transition-all ${ref.visible ? 'text-[#f5c258] bg-[#362417] border border-[#6e4826]' : 'text-[#9c8262] hover:text-[#f6ead3] bg-[#2a1c13]'}`}
                             >
                               {ref.visible ? <Eye size={12} /> : <EyeOff size={12} />}
                             </button>
@@ -649,14 +665,14 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                                 props.setReferenceImages && props.setReferenceImages((prev: any[]) => prev.filter(r => r.id !== ref.id));
                                 if (props.referenceImages!.length <= 1) setShowRefSettings(false);
                               }}
-                              className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-all"
+                              className="p-1.5 text-[#9c8262] hover:text-[#fca5a5] hover:bg-[#3d1a16] rounded transition-all"
                             >
                               <Trash2 size={12} />
                             </button>
                           </div>
                         </div>
                         {/* Opacity Slider */}
-                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[#333]">
+                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[#402b1c]">
                           <span className="text-[9px] text-gray-500 uppercase font-bold tracking-widest">Opacidade</span>
                           <input
                             type="range"
@@ -684,12 +700,12 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
             props.sound.playClick();
             props.togglePanel('timelapse');
           }}
-          className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all ${
+          className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all border ${
             props.isProcessRecording 
-              ? 'bg-red-600 text-white shadow-md shadow-red-500/30 animate-pulse' 
+              ? 'bg-[#8c2d23] text-[#fff6e3] border-[#ea7865]' 
               : props.activePanel === 'timelapse'
-              ? 'bg-blue-600 text-white'
-              : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+              ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c]'
+              : 'bg-[#2a1d14] text-[#d8c29d] border-[#523722] hover:text-[#fff6e3] hover:bg-[#38271c]'
           }`}
           title="Galeria e Gravação de Tela"
         >
@@ -703,7 +719,7 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
             props.setAjustesInitialTab?.('ambiente'); 
             props.togglePanel('resize'); 
           }}
-          className="px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10"
+          className="px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all bg-[#2a1d14] text-[#d8c29d] border border-[#523722] hover:text-[#fff6e3] hover:bg-[#38271c]"
           title="Escolher Fundo da Cena"
         >
           <Monitor size={12} /> Fundo
@@ -716,7 +732,7 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
             props.setAjustesInitialTab?.('tela'); 
             props.togglePanel('resize'); 
           }}
-          className="px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10"
+          className="px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all bg-[#2a1d14] text-[#d8c29d] border border-[#523722] hover:text-[#fff6e3] hover:bg-[#38271c]"
           title="Redimensionar Folha"
         >
           <Maximize2 size={12} /> Dimensão
@@ -726,8 +742,8 @@ const DesktopMenuBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
         {props.setIs3D && (
           <button
             onClick={() => { props.sound.playClick(); props.setIs3D!(prev => !prev); }}
-            className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all ${
-              props.is3D ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30' : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+            className={`px-2.5 h-[22px] rounded text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all border ${
+              props.is3D ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]' : 'bg-[#2a1d14] text-[#d8c29d] border-[#523722] hover:text-[#fff6e3] hover:bg-[#38271c]'
             }`}
           >
             <Box size={12} /> {props.is3D ? 'Visão 3D ON' : 'Modo 3D'}
@@ -761,10 +777,10 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
   const activeBrushObj = BRUSH_TYPES.find(b => b.id === props.brushType) || BRUSH_TYPES[0];
 
   return (
-    <div className="flex items-center h-[36px] bg-[#222227] border-b border-[#333] px-2.5 overflow-x-auto select-none gap-3 shrink-0 scrollbar-none flex-nowrap w-full">
+    <div className="flex items-center h-[36px] bg-[#241811] border-b-2 border-[#523722] px-2.5 overflow-x-auto select-none gap-3 shrink-0 scrollbar-none flex-nowrap w-full">
       {/* Nome da Ferramenta */}
-      <div className="flex items-center pr-3 border-r border-[#333] shrink-0">
-        <span className="text-white text-xs font-semibold">{getToolName(props.currentTool)}</span>
+      <div className="flex items-center pr-3 border-r border-[#523722] shrink-0">
+        <span className="text-[#f6ead3] text-xs font-semibold">{getToolName(props.currentTool)}</span>
       </div>
 
       {/* Seletor de Tipo de Pincel (disponível para Lápis/Spray/Desfoque) */}
@@ -772,11 +788,11 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
         <div className="relative shrink-0" ref={brushRef}>
           <button
             onClick={() => setShowBrushDropdown(!showBrushDropdown)}
-            className="flex items-center gap-1.5 bg-[#1a1a1f] hover:bg-[#2d2d35] text-white text-xs px-2.5 py-1 rounded border border-[#444] transition-all"
+            className="flex items-center gap-1.5 bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] text-xs px-2.5 py-1 rounded border border-[#523722] transition-all"
           >
-            <Pencil size={13} className="text-blue-400" />
+            <PixelPencilIcon size={14} className="text-[#f5c258]" />
             <span className="font-medium">{activeBrushObj.label}</span>
-            <ChevronDown size={12} className="text-gray-400 ml-1" />
+            <ChevronDown size={12} className="text-[#9c8262] ml-1" />
           </button>
 
           <AnimatePresence>
@@ -785,9 +801,9 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="absolute top-8 left-0 w-64 bg-[#252529] border border-[#444] rounded-lg shadow-2xl z-50 p-1 space-y-1 max-h-72 overflow-y-auto custom-scrollbar"
+                className="absolute top-8 left-0 w-64 pixel-floating-panel rounded-lg z-50 p-1 space-y-1 max-h-72 overflow-y-auto custom-scrollbar"
               >
-                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-2 py-1 border-b border-white/5">
+                <div className="text-[10px] font-bold text-[#9c8262] uppercase tracking-widest px-2 py-1 border-b border-[#523722]">
                   Estilos de Pincel
                 </div>
                 {BRUSH_TYPES.map(brush => (
@@ -800,8 +816,8 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                     }}
                     className={`w-full flex flex-col items-start px-2.5 py-1.5 rounded text-left transition-all ${
                       props.brushType === brush.id
-                        ? 'bg-[var(--accent-color)] text-white'
-                        : 'text-gray-300 hover:bg-white/5 hover:text-white'
+                        ? 'bg-[var(--accent-color)] text-[#fff6e3]'
+                        : 'text-[#d8c29d] hover:bg-[#332318] hover:text-[#fff6e3]'
                     }`}
                   >
                     <span className="text-xs font-bold">{brush.label}</span>
@@ -819,7 +835,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
         {(props.currentTool === 'pencil' || props.currentTool === 'eraser' || props.currentTool === 'airbrush' || props.currentTool === 'blur' || props.currentTool === 'smudge') && (
           <>
             <div className="flex items-center space-x-2">
-              <span className="text-[#888] text-xs font-medium">Tamanho:</span>
+              <span className="text-[#d8c29d] text-xs font-medium">Tamanho:</span>
               <input 
                 type="number" 
                 value={props.currentTool === 'eraser' ? props.eraserSize : props.brushSize}
@@ -828,7 +844,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   if (props.currentTool === 'eraser') props.setEraserSize(val);
                   else props.setBrushSize(val);
                 }}
-                className="w-12 bg-[#1a1a1f] text-white text-xs border border-[#444] rounded px-1.5 h-6 focus:outline-none focus:border-blue-500 text-center font-bold"
+                className="w-12 bg-[#1b120c] text-[#f6ead3] text-xs border border-[#523722] rounded px-1.5 h-6 focus:outline-none focus:border-[#f0c46c] text-center font-bold"
               />
               <input
                 type="range"
@@ -838,15 +854,15 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   if (props.currentTool === 'eraser') props.setEraserSize(Number(e.target.value));
                   else props.setBrushSize(Number(e.target.value));
                 }}
-                className="w-24 h-1 bg-[#333] rounded-lg appearance-none cursor-pointer accent-blue-500"
+                className="w-24 h-1.5 bg-[#1b120c] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
               />
             </div>
             
             {props.currentTool !== 'eraser' && (
               <>
-                <div className="w-px h-5 bg-[#333]" />
+                <div className="w-px h-5 bg-[#523722]" />
                 <div className="flex items-center space-x-2">
-                  <span className="text-[#888] text-xs font-medium">Opacidade:</span>
+                  <span className="text-[#d8c29d] text-xs font-medium">Opacidade:</span>
                   <input 
                     type="number" 
                     value={Math.round(props.brushOpacity * 100)}
@@ -854,9 +870,9 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                       const val = Math.max(1, Math.min(100, parseInt(e.target.value) || 100));
                       props.setBrushOpacity(val / 100);
                     }}
-                    className="w-12 bg-[#1a1a1f] text-white text-xs border border-[#444] rounded px-1.5 h-6 focus:outline-none focus:border-blue-500 text-center font-bold"
+                    className="w-12 bg-[#1b120c] text-[#f6ead3] text-xs border border-[#523722] rounded px-1.5 h-6 focus:outline-none focus:border-[#f0c46c] text-center font-bold"
                   />
-                  <span className="text-[#888] text-xs">%</span>
+                  <span className="text-[#d8c29d] text-xs">%</span>
                 </div>
 
                 <div className="w-px h-5 bg-[#333]" />
@@ -867,17 +883,17 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                     onChange={(e) => props.setPerfectStrokeEnabled(e.target.checked)}
                     className="w-3.5 h-3.5 accent-blue-500 cursor-pointer rounded"
                   />
-                  <span className="text-[#888] text-xs font-medium">Estabilizador Traço</span>
+                  <span className="text-[#cbb292] text-xs font-medium">Estabilizador Traço</span>
                 </label>
 
                 {/* Controles da Caneta Stylus na Barra Superior */}
-                <div className="w-px h-5 bg-[#333]" />
+                <div className="w-px h-5 bg-[#523722]" />
                 <div className="flex items-center gap-1.5">
                   {props.setSizePressureEnabled && (
                     <button
                       onClick={() => { props.sound.playClick(); props.setSizePressureEnabled!(!props.sizePressureEnabled); }}
-                      className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-all ${
-                        props.sizePressureEnabled ? 'bg-[var(--accent-color)] text-white shadow-sm' : 'bg-[#1a1a1f] text-gray-400 border border-[#444] hover:text-white'
+                      className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-all border ${
+                        props.sizePressureEnabled ? 'bg-[var(--accent-color)] border-[#f5d799]/50 text-[#140d08]' : 'bg-[#1b120c] text-[#cbb292] border-[#523722] hover:text-[#f6ead3]'
                       }`}
                       title="Ativar Pressão no Tamanho da Caneta"
                     >
@@ -888,8 +904,8 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   {props.setOpacityPressureEnabled && (
                     <button
                       onClick={() => { props.sound.playClick(); props.setOpacityPressureEnabled!(!props.opacityPressureEnabled); }}
-                      className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-all ${
-                        props.opacityPressureEnabled ? 'bg-[var(--accent-color)] text-white shadow-sm' : 'bg-[#1a1a1f] text-gray-400 border border-[#444] hover:text-white'
+                      className={`px-2 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-all border ${
+                        props.opacityPressureEnabled ? 'bg-[var(--accent-color)] border-[#f5d799]/50 text-[#140d08]' : 'bg-[#1b120c] text-[#cbb292] border-[#523722] hover:text-[#f6ead3]'
                       }`}
                       title="Ativar Pressão na Opacidade da Caneta"
                     >
@@ -900,17 +916,17 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   {/* Slider de Precisão / Sensibilidade da Caneta */}
                   {props.setPenSensitivity && (
                     <>
-                      <div className="w-px h-5 bg-[#333]" />
+                      <div className="w-px h-5 bg-[#523722]" />
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[#888] text-xs font-medium">Precisão:</span>
+                        <span className="text-[#cbb292] text-xs font-medium">Precisão:</span>
                         <input
                           type="range"
                           min="0.3" max="2.5" step="0.1"
                           value={props.penSensitivity || 1.0}
                           onChange={(e) => props.setPenSensitivity!(parseFloat(e.target.value))}
-                          className="w-20 h-1 bg-[#333] rounded-lg appearance-none cursor-pointer accent-blue-500"
+                          className="w-20 h-1.5 bg-[#1b120c] rounded-lg appearance-none cursor-pointer accent-[var(--accent-color)]"
                         />
-                        <span className="text-white text-xs font-mono font-bold w-10 text-right">
+                        <span className="text-[#f6ead3] text-xs font-mono font-bold w-10 text-right">
                           {Math.round((props.penSensitivity || 1.0) * 100)}%
                         </span>
                       </div>
@@ -925,8 +941,8 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
         {/* Shape Controls */}
         {props.currentTool === 'shape' && (
           <div className="flex items-center space-x-2">
-            <span className="text-[#888] text-xs font-medium">Forma:</span>
-            <div className="flex bg-[#1a1a1f] rounded border border-[#444] overflow-hidden p-0.5">
+            <span className="text-[#cbb292] text-xs font-medium">Forma:</span>
+            <div className="flex bg-[#1b120c] rounded border-2 border-[#523722] overflow-hidden p-0.5">
               {[
                 { type: 'line', icon: Minus, label: 'Linha' },
                 { type: 'rect', icon: Square, label: 'Retângulo' },
@@ -935,7 +951,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                 <button
                   key={shape.type}
                   onClick={() => props.setCurrentShape(shape.type as ShapeType)}
-                  className={`p-1 rounded-sm ${props.currentShape === shape.type ? 'bg-blue-600 text-white' : 'text-[#888] hover:text-white'}`}
+                  className={`p-1 rounded-sm ${props.currentShape === shape.type ? 'bg-[var(--accent-color)] text-[#140d08]' : 'text-[#cbb292] hover:text-[#f6ead3]'}`}
                   title={shape.label}
                 >
                   <shape.icon size={14} />
@@ -943,8 +959,8 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               ))}
             </div>
             
-            <div className="w-px h-5 bg-[#333] mx-2" />
-            <span className="text-[#888] text-xs font-medium">Espessura:</span>
+            <div className="w-px h-5 bg-[#523722] mx-2" />
+            <span className="text-[#cbb292] text-xs font-medium">Espessura:</span>
             <input 
               type="number" 
               value={props.brushSize}
@@ -952,7 +968,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                 const val = Math.max(1, Math.min(100, parseInt(e.target.value) || 1));
                 props.setBrushSize(val);
               }}
-              className="w-12 bg-[#1a1a1f] text-white text-xs border border-[#444] rounded px-1.5 h-6 focus:outline-none focus:border-blue-500 text-center font-bold"
+              className="w-12 bg-[#1b120c] text-[#f6ead3] text-xs border-2 border-[#523722] rounded px-1.5 h-6 focus:outline-none focus:border-[var(--accent-color)] text-center font-bold"
             />
           </div>
         )}
@@ -960,12 +976,12 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
         {/* Selection Controls - Professional */}
         {props.currentTool === 'select' && (
           <div className="flex items-center space-x-3">
-            {/* Tipo: Retângulo vs Varinha */}
-            <div className="flex items-center gap-1 bg-[#1a1a1f] p-0.5 rounded border border-[#444]">
+            {/* Tipo: Retângulo vs Varinha vs Laço */}
+            <div className="flex items-center gap-1 bg-[#1b120c] p-0.5 rounded border-2 border-[#523722]">
               <button
                 onClick={() => { props.sound.playClick(); props.setSelectType?.('rect'); }}
                 className={`px-2 py-0.5 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-                  (props.selectType === 'rect' || !props.selectType) ? 'bg-[var(--accent-color)] text-white' : 'text-gray-400 hover:text-white'
+                  (props.selectType === 'rect' || !props.selectType) ? 'bg-[var(--accent-color)] text-[#140d08]' : 'text-[#cbb292] hover:text-[#f6ead3]'
                 }`}
               >
                 <Square size={12} /> Retângulo
@@ -973,17 +989,25 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               <button
                 onClick={() => { props.sound.playClick(); props.setSelectType?.('magic-wand'); }}
                 className={`px-2 py-0.5 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-                  props.selectType === 'magic-wand' ? 'bg-[var(--accent-color)] text-white' : 'text-gray-400 hover:text-white'
+                  props.selectType === 'magic-wand' ? 'bg-[var(--accent-color)] text-[#140d08]' : 'text-[#cbb292] hover:text-[#f6ead3]'
                 }`}
               >
                 <Wand2 size={12} /> Varinha
               </button>
+              <button
+                onClick={() => { props.sound.playClick(); props.setSelectType?.('lasso'); }}
+                className={`px-2 py-0.5 rounded text-xs font-bold transition-all flex items-center gap-1 ${
+                  props.selectType === 'lasso' ? 'bg-[var(--accent-color)] text-[#140d08]' : 'text-[#cbb292] hover:text-[#f6ead3]'
+                }`}
+              >
+                <Scissors size={12} /> Laço
+              </button>
             </div>
 
-            <div className="w-px h-5 bg-[#333]" />
+            <div className="w-px h-5 bg-[#523722]" />
 
             {/* Modos: Novo, Adicionar, Subtrair */}
-            <div className="flex items-center gap-1 bg-[#1a1a1f] p-0.5 rounded border border-[#444]">
+            <div className="flex items-center gap-1 bg-[#1b120c] p-0.5 rounded border-2 border-[#523722]">
               {[
                 { id: 'replace', label: 'Novo' },
                 { id: 'add', label: '+' },
@@ -993,7 +1017,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
                   key={m.id}
                   onClick={() => { props.sound.playClick(); props.setSelectMode?.(m.id); }}
                   className={`px-2 py-0.5 rounded text-xs font-bold transition-all ${
-                    (props.selectMode || 'replace') === m.id ? 'bg-[var(--accent-color)] text-white' : 'text-gray-400 hover:text-white'
+                    (props.selectMode || 'replace') === m.id ? 'bg-[var(--accent-color)] text-[#140d08]' : 'text-[#cbb292] hover:text-[#f6ead3]'
                   }`}
                 >
                   {m.label}
@@ -1001,14 +1025,14 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               ))}
             </div>
 
-            <div className="w-px h-5 bg-[#333]" />
+            <div className="w-px h-5 bg-[#523722]" />
 
             {/* Ações de Seleção */}
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => { props.sound.playClick(); props.copySelection?.(); }}
                 disabled={!props.selection && !props.selectionMask}
-                className="px-2.5 py-1 bg-[#1a1a1f] hover:bg-blue-600/40 text-white text-xs font-bold rounded border border-[#444] disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
+                className="px-2.5 py-1 bg-[#1b120c] hover:bg-[#362417] text-[#f6ead3] text-xs font-bold rounded border-2 border-[#523722] disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
                 title="Copiar Seleção"
               >
                 <Copy size={12} /> Copiar
@@ -1016,7 +1040,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
 
               <button
                 onClick={() => { props.sound.playClick(); props.handlePaste?.(); }}
-                className="px-2.5 py-1 bg-[#1a1a1f] hover:bg-green-600/40 text-white text-xs font-bold rounded border border-[#444] transition-all flex items-center gap-1"
+                className="px-2.5 py-1 bg-[#1b120c] hover:bg-[#1e3a28] text-[#f6ead3] text-xs font-bold rounded border-2 border-[#523722] transition-all flex items-center gap-1"
                 title="Colar Seleção"
               >
                 <Download size={12} /> Colar
@@ -1025,7 +1049,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               <button
                 onClick={() => { props.sound.playClick(); props.cutSelection?.(); }}
                 disabled={!props.selection && !props.selectionMask}
-                className="px-2.5 py-1 bg-[#1a1a1f] hover:bg-orange-600/40 text-white text-xs font-bold rounded border border-[#444] disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
+                className="px-2.5 py-1 bg-[#1b120c] hover:bg-[#3d2514] text-[#f6ead3] text-xs font-bold rounded border-2 border-[#523722] disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
                 title="Cortar Seleção"
               >
                 <Scissors size={12} /> Cortar
@@ -1034,7 +1058,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               <button
                 onClick={() => { props.sound.playClick(); props.invertSelectionMask?.(); }}
                 disabled={!props.selectionMask}
-                className="px-2 py-1 bg-[#1a1a1f] hover:bg-[#2d2d35] text-gray-300 hover:text-white text-xs font-bold rounded border border-[#444] disabled:opacity-30 disabled:pointer-events-none transition-all"
+                className="px-2 py-1 bg-[#1b120c] hover:bg-[#362417] text-[#cbb292] hover:text-[#f6ead3] text-xs font-bold rounded border-2 border-[#523722] disabled:opacity-30 disabled:pointer-events-none transition-all"
                 title="Inverter Seleção"
               >
                 Inverter
@@ -1043,7 +1067,7 @@ const DesktopToolbar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }) 
               <button
                 onClick={() => { props.sound.playClick(); props.clearSelectionMask?.(); }}
                 disabled={!props.selectionMask && !props.selection}
-                className="px-2 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-bold rounded border border-red-500/30 disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
+                className="px-2 py-1 bg-[#3d1a16] hover:bg-[#52221c] text-[#fca5a5] text-xs font-bold rounded border-2 border-[#7f1d1d] disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
                 title="Deselecionar Tudo"
               >
                 <Trash2 size={12} /> Limpar
@@ -1109,16 +1133,16 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             props.setShowGrid(true);
           }
         }}
-        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer border shadow-xl backdrop-blur-md ${
+        className={`px-3.5 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-2 cursor-pointer border-2 shadow-[0_3px_0_#090503] ${
           props.showGrid 
-            ? 'bg-indigo-600/90 text-white border-indigo-400 shadow-indigo-500/30' 
-            : 'bg-[#1a1a1f]/90 text-gray-300 border-[#444] hover:text-white hover:bg-[#25252b]'
+            ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c]' 
+            : 'bg-[#241811] text-[#d8c29d] border-[#523722] hover:text-[#fff6e3] hover:bg-[#332318]'
         }`}
         title="Clique para abrir a barra de ajustes do Xadrez da Folha (Calibre, Estilos, Visibilidade)"
       >
-        <CheckerboardIcon size={14} className={props.showGrid ? 'text-white' : 'text-indigo-400'} />
+        <CheckerboardIcon size={14} className={props.showGrid ? 'text-[#fff6e3]' : 'text-[#f5c258]'} />
         <span>Xadrez da Folha</span>
-        <span className="text-[10px] font-mono opacity-80 bg-black/40 px-1.5 py-0.5 rounded-md border border-white/10">
+        <span className="text-[10px] font-mono opacity-90 bg-[#140d08] px-1.5 py-0.5 rounded border border-[#523722]">
           {props.gridSize || 16}px
         </span>
         <ChevronDown size={12} className={`transition-transform duration-200 ${showGridMenu ? 'rotate-180' : ''}`} />
@@ -1130,14 +1154,14 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             props.sound.playClick();
             props.setSeamlessMode?.(prev => !prev);
           }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border shadow-xl backdrop-blur-md ${
+          className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border-2 shadow-[0_3px_0_#090503] ${
             props.seamlessMode 
-              ? 'bg-amber-400 text-black font-black border-amber-300 shadow-amber-500/30' 
-              : 'bg-[#1a1a1f]/90 text-gray-300 border-[#444] hover:text-white hover:bg-[#25252b]'
+              ? 'bg-[#d98a26] text-[#140d08] font-black border-[#f0c46c]' 
+              : 'bg-[#241811] text-[#d8c29d] border-[#523722] hover:text-[#fff6e3] hover:bg-[#332318]'
           }`}
           title="Modo Textura Contínua (Seamless Tilemap 3x3)"
         >
-          <Grid size={14} className={props.seamlessMode ? 'text-black' : 'text-amber-400'} />
+          <Grid size={14} className={props.seamlessMode ? 'text-[#140d08]' : 'text-[#f5c258]'} />
           <span>Tilemap 3x3</span>
         </button>
       )}
@@ -1150,17 +1174,17 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="absolute top-10 right-0 w-72 bg-[#252529]/95 backdrop-blur-xl border border-[#444] rounded-2xl shadow-2xl z-50 p-3.5 flex flex-col gap-3.5 text-white"
+            className="absolute top-10 right-0 w-72 pixel-floating-panel rounded-lg z-50 p-3.5 flex flex-col gap-3.5 text-[#f6ead3]"
           >
             {/* Top Header */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <div className="flex items-center justify-between border-b border-[#523722] pb-2">
               <div className="flex items-center gap-2">
-                <CheckerboardIcon size={16} className="text-indigo-400" />
+                <CheckerboardIcon size={16} className="text-[#f5c258]" />
                 <span className="text-xs font-bold uppercase tracking-wider">Ajustes do Xadrez / Malha</span>
               </div>
               <button 
                 onClick={() => setShowGridMenu(false)}
-                className="text-gray-400 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors"
+                className="text-[#d8c29d] hover:text-[#fff6e3] p-1 rounded hover:bg-[#332318] transition-colors"
               >
                 <X size={14} />
               </button>
@@ -1172,23 +1196,23 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                 props.sound.playClick(); 
                 props.setShowGrid(!props.showGrid); 
               }}
-              className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all border ${
+              className={`flex items-center justify-between p-2.5 rounded-md cursor-pointer transition-all border-2 ${
                 props.showGrid
-                  ? 'bg-indigo-600/20 border-indigo-500/50 text-white' 
-                  : 'bg-[#1a1a1f] border-[#444] text-gray-400 hover:bg-[#202028]'
+                  ? 'bg-[#362417] border-[#f0c46c] text-[#fff6e3]' 
+                  : 'bg-[#1b120c] border-[#523722] text-[#d8c29d] hover:bg-[#2a1d14]'
               }`}
             >
               <span className="text-xs font-bold uppercase tracking-wider">Exibir Xadrez na Folha</span>
-              <div className={`w-8 h-4.5 rounded-full p-0.5 transition-colors ${props.showGrid ? 'bg-indigo-600' : 'bg-gray-700'}`}>
-                <div className={`w-3.5 h-3.5 rounded-full bg-white transition-transform ${props.showGrid ? 'translate-x-3.5' : 'translate-x-0'}`} />
+              <div className={`w-8 h-4.5 rounded p-0.5 border border-[#120a06] transition-colors ${props.showGrid ? 'bg-[var(--accent-color)]' : 'bg-[#38271c]'}`}>
+                <div className={`w-3.5 h-3.5 rounded-[2px] bg-[#f6ead3] transition-transform ${props.showGrid ? 'translate-x-3.5' : 'translate-x-0'}`} />
               </div>
             </div>
 
             {/* BARRA DE AUMENTAR E DIMINUIR TAMANHO/CALIBRE DO XADREZ */}
-            <div className="flex flex-col gap-1.5 bg-[#1a1a1f] p-3 rounded-xl border border-[#333]">
-              <div className="flex justify-between items-center text-[10px] font-bold text-gray-300 uppercase">
+            <div className="flex flex-col gap-1.5 bg-[#1b120c] p-3 rounded-md border-2 border-[#523722]">
+              <div className="flex justify-between items-center text-[10px] font-bold text-[#d8c29d] uppercase">
                 <span>Calibre / Tamanho:</span>
-                <span className="text-indigo-400 font-mono font-bold text-xs bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
+                <span className="text-[#f5c258] font-mono font-bold text-xs bg-[#241811] px-2 py-0.5 rounded border border-[#523722]">
                   {props.gridSize || 16}px
                 </span>
               </div>
@@ -1201,7 +1225,7 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                       props.setGridSize(Math.max(1, (props.gridSize || 16) - 1));
                     }
                   }}
-                  className="w-8 h-8 bg-[#252529] hover:bg-indigo-600 text-white font-bold text-base rounded-lg border border-[#444] flex items-center justify-center transition-all active:scale-95 shrink-0"
+                  className="w-8 h-8 bg-[#2a1d14] hover:bg-[var(--accent-color)] text-[#f6ead3] font-bold text-base rounded border border-[#523722] flex items-center justify-center transition-all active:scale-95 shrink-0"
                   title="Diminuir calibre (-1px)"
                 >
                   -
@@ -1214,7 +1238,7 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                   onChange={(e) => {
                     if (props.setGridSize) props.setGridSize(parseInt(e.target.value) || 1);
                   }}
-                  className="w-full h-2 bg-[#252529] rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                  className="w-full h-2 bg-[#2e1f15] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
                   title="Arrastar para aumentar ou diminuir a grade"
                 />
 
@@ -1225,7 +1249,7 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                       props.setGridSize(Math.min(128, (props.gridSize || 16) + 1));
                     }
                   }}
-                  className="w-8 h-8 bg-[#252529] hover:bg-indigo-600 text-white font-bold text-base rounded-lg border border-[#444] flex items-center justify-center transition-all active:scale-95 shrink-0"
+                  className="w-8 h-8 bg-[#2a1d14] hover:bg-[var(--accent-color)] text-[#f6ead3] font-bold text-base rounded border border-[#523722] flex items-center justify-center transition-all active:scale-95 shrink-0"
                   title="Aumentar calibre (+1px)"
                 >
                   +
@@ -1235,8 +1259,8 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
 
             {/* Formato: Xadrez, Linhas, Pontos */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Estilo / Formato:</span>
-              <div className="grid grid-cols-3 gap-1.5 bg-[#1a1a1f] p-1 rounded-xl border border-[#333]">
+              <span className="text-[10px] font-bold text-[#9c8262] uppercase tracking-wider">Estilo / Formato:</span>
+              <div className="grid grid-cols-3 gap-1.5 bg-[#1b120c] p-1 rounded-md border-2 border-[#523722]">
                 {[
                   { id: 'checkerboard', label: 'Xadrez' },
                   { id: 'lines', label: 'Linhas' },
@@ -1248,10 +1272,10 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                       props.sound.playClick();
                       if (props.setGridMode) props.setGridMode(m.id as any);
                     }}
-                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${
+                    className={`py-1.5 rounded text-[10px] font-bold transition-all ${
                       (props.gridMode || 'checkerboard') === m.id
-                        ? 'bg-indigo-600 text-white shadow-md'
-                        : 'text-gray-400 hover:text-white hover:bg-white/5'
+                        ? 'bg-[var(--accent-color)] text-[#fff6e3] shadow-[0_2px_0_#090503]'
+                        : 'text-[#d8c29d] hover:text-[#fff6e3] hover:bg-[#2a1d14]'
                     }`}
                   >
                     {m.label}
@@ -1262,10 +1286,10 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
 
             {/* Opacidade Slider */}
             {props.setGridOpacity && (
-              <div className="flex flex-col gap-1.5 bg-[#1a1a1f] p-3 rounded-xl border border-[#333]">
-                <div className="flex justify-between items-center text-[10px] font-bold text-gray-300 uppercase">
+              <div className="flex flex-col gap-1.5 bg-[#1b120c] p-3 rounded-md border-2 border-[#523722]">
+                <div className="flex justify-between items-center text-[10px] font-bold text-[#d8c29d] uppercase">
                   <span>Transparência:</span>
-                  <span className="text-white font-mono font-bold text-xs">
+                  <span className="text-[#f5c258] font-mono font-bold text-xs">
                     {Math.round((props.gridOpacity || 0.4) * 100)}%
                   </span>
                 </div>
@@ -1276,7 +1300,7 @@ const DesktopGridWidget: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                   onChange={(e) => {
                     if (props.setGridOpacity) props.setGridOpacity(parseFloat(e.target.value) || 0.4);
                   }}
-                  className="w-full h-1.5 bg-[#252529] rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                  className="w-full h-1.5 bg-[#2e1f15] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
                 />
               </div>
             )}
@@ -1308,33 +1332,33 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
     : 'white';
   const toolGroups = [
     [
-      { id: 'hand', icon: Hand, label: 'Mover (H)' },
-      { id: 'select', icon: BoxSelect, label: 'Seleção (M)' }
+      { id: 'hand', icon: PixelHandIcon, label: 'Mover (H)' },
+      { id: 'select', icon: PixelSelectIcon, label: 'Seleção (M)' }
     ],
     [
-      { id: 'pencil', icon: Pencil, label: 'Lápis (B)', hasSubmenu: true },
-      { id: 'eraser', icon: Eraser, label: 'Borracha (E)' },
-      { id: 'fill', icon: PaintBucket, label: 'Preencher (G)' },
-      { id: 'picker', icon: Pipette, label: 'Conta-gotas (I)' }
+      { id: 'pencil', icon: PixelPencilIcon, label: 'Lápis (B)', hasSubmenu: true },
+      { id: 'eraser', icon: PixelEraserIcon, label: 'Borracha (E)' },
+      { id: 'fill', icon: PixelBucketIcon, label: 'Preencher (G)' },
+      { id: 'picker', icon: PixelPipetteIcon, label: 'Conta-gotas (I)' }
     ],
     [
-      { id: 'gradient', icon: GradientIcon, label: 'Gradiente Dither (Degradê)' },
-      { id: 'contour-fill', icon: PenTool, label: 'Contorno Preenchido' },
-      { id: 'shape', icon: Shapes, label: 'Formas (U)' },
-      { id: 'text', icon: Type, label: 'Texto (T)' }
+      { id: 'gradient', icon: PixelGradientIcon, label: 'Gradiente Dither (Degradê)' },
+      { id: 'contour-fill', icon: PixelContourIcon, label: 'Contorno Preenchido' },
+      { id: 'shape', icon: PixelShapeIcon, label: 'Formas (U)' },
+      { id: 'text', icon: PixelTextIcon, label: 'Texto (T)' }
     ],
     [
-      { id: 'blur', icon: Droplets, label: 'Desfoque' },
-      { id: 'smudge', icon: Fingerprint, label: 'Borrar' },
-      { id: 'airbrush', icon: SprayCan, label: 'Spray' }
+      { id: 'blur', icon: PixelBlurIcon, label: 'Desfoque' },
+      { id: 'smudge', icon: PixelSmudgeIcon, label: 'Borrar' },
+      { id: 'airbrush', icon: PixelSprayIcon, label: 'Spray' }
     ]
   ];
 
   return (
-    <div className="w-[38px] sm:w-[44px] bg-[#222227] border-r border-[#333] flex flex-col items-center py-1 sm:py-1.5 h-full max-h-full overflow-y-auto hide-scrollbar z-20 shrink-0 gap-0.5 justify-start sm:justify-center my-auto select-none">
+    <div className="w-[42px] sm:w-[48px] bg-[#241811] border-r-2 border-[#523722] flex flex-col items-center py-1.5 h-full max-h-full overflow-y-auto hide-scrollbar z-20 shrink-0 gap-1 justify-start sm:justify-center my-auto select-none">
       {toolGroups.map((group, groupIdx) => (
         <React.Fragment key={groupIdx}>
-          {groupIdx > 0 && <div className="w-5 sm:w-6 h-px bg-[#444] my-0.5 sm:my-1 shrink-0" />}
+          {groupIdx > 0 && <div className="w-5 sm:w-6 h-[2px] bg-[#523722] my-0.5 shrink-0" />}
           {group.map((tool) => {
             const isActive = props.currentTool === tool.id;
             const Icon = tool.icon;
@@ -1348,15 +1372,15 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                       setShowBrushMenu(!showBrushMenu);
                     }
                   }}
-                  className={`w-7 h-7 sm:w-8.5 sm:h-8.5 rounded flex items-center justify-center transition-colors relative
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center transition-all duration-100 relative border-2
                     ${isActive 
-                      ? 'bg-[var(--accent-color)] text-white shadow-md shadow-[var(--accent-color)]/20' 
-                      : 'text-[#888] hover:bg-white/5 hover:text-[#eee]'
+                      ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]' 
+                      : 'text-[#d8c29d] border-transparent hover:bg-[#332318] hover:border-[#6e4826] hover:text-[#fff6e3]'
                     }
                   `}
                 >
-                  {isActive && <div className="absolute left-0 top-1 bottom-1 w-0.5 bg-white rounded-r" />}
-                  <Icon size={16} className="sm:w-[18px] sm:h-[18px]" strokeWidth={isActive ? 2.5 : 2} />
+                  {isActive && <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#ffe29a]" />}
+                  <Icon size={17} className="sm:w-[19px] sm:h-[19px]" />
                 </button>
 
                 {/* Submenu Popover de Pincéis abaixo do Lápis */}
@@ -1366,11 +1390,11 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -10 }}
-                      className="absolute left-12 top-0 w-60 bg-[#252529] border border-[#444] rounded-lg shadow-2xl z-50 p-2 space-y-1 custom-scrollbar max-h-80 overflow-y-auto"
+                      className="absolute left-12 top-0 w-60 pixel-floating-panel rounded-lg z-50 p-2 space-y-1 custom-scrollbar max-h-80 overflow-y-auto"
                     >
-                      <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-2 py-1 border-b border-white/5 flex items-center justify-between">
+                      <div className="text-[10px] font-bold text-[#9c8262] uppercase tracking-widest px-2 py-1 border-b border-[#523722] flex items-center justify-between">
                         <span>Pincéis do Lápis</span>
-                        <X size={12} className="cursor-pointer hover:text-white" onClick={() => setShowBrushMenu(false)} />
+                        <X size={12} className="cursor-pointer hover:text-[#fff6e3]" onClick={() => setShowBrushMenu(false)} />
                       </div>
                       {BRUSH_TYPES.map(brush => (
                         <button
@@ -1382,8 +1406,8 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                           }}
                           className={`w-full flex flex-col items-start px-2 py-1.5 rounded text-left transition-all ${
                             props.brushType === brush.id
-                              ? 'bg-blue-600 text-white font-bold'
-                              : 'text-gray-300 hover:bg-white/5 hover:text-white'
+                              ? 'bg-[var(--accent-color)] text-[#fff6e3] font-bold'
+                              : 'text-[#d8c29d] hover:bg-[#332318] hover:text-[#fff6e3]'
                           }`}
                         >
                           <span className="text-xs">{brush.label}</span>
@@ -1395,7 +1419,7 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                 )}
 
                 {/* Tooltip */}
-                <div className="absolute left-12 top-1/2 -translate-y-1/2 bg-[#1a1a1f] border border-[#444] text-white text-xs py-1 px-2 rounded opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-xl">
+                <div className="absolute left-12 top-1/2 -translate-y-1/2 bg-[#140d08] border border-[#8b5a2b] text-[#f6ead3] text-xs py-1 px-2 rounded opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 shadow-[0_2px_0_#090503]">
                   {tool.label}
                 </div>
               </div>
@@ -1408,14 +1432,14 @@ const DesktopToolPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
       <div className="mt-auto mb-2 flex flex-col items-center gap-2">
         <div className="relative w-8 h-8 cursor-pointer group" onClick={() => props.togglePanel('color')}>
           <div 
-            className="absolute bottom-0 right-0 w-6 h-6 rounded-sm border-2 border-[#222227] shadow-sm z-0 transition-colors duration-1000" 
+            className="absolute bottom-0 right-0 w-6 h-6 rounded-sm border-2 border-[#120a06] shadow-sm z-0 transition-colors duration-1000" 
             style={{ backgroundColor: secondaryColor }}
           />
           <div 
-            className="absolute top-0 left-0 w-6 h-6 rounded-sm border-2 border-[#222227] shadow-sm z-10"
+            className="absolute top-0 left-0 w-6 h-6 rounded-sm border-2 border-[#f0c46c] shadow-sm z-10"
             style={{ backgroundColor: props.currentColor }}
           />
-          <div className="absolute left-12 top-1/2 -translate-y-1/2 bg-[#1a1a1f] border border-[#444] text-white text-xs py-1 px-2 rounded opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
+          <div className="absolute left-12 top-1/2 -translate-y-1/2 bg-[#140d08] border border-[#8b5a2b] text-[#f6ead3] text-xs py-1 px-2 rounded opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap z-50">
             Aba de Cores
           </div>
         </div>
@@ -1455,19 +1479,19 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
   ] as const;
 
   return (
-    <div className="w-[240px] sm:w-[260px] max-w-[85vw] bg-[#252529] border-l border-[#333] flex flex-col h-full z-10 text-sm shrink-0 shadow-2xl">
+    <div className="w-[240px] sm:w-[260px] max-w-[85vw] bg-[#241811] border-l-2 border-[#523722] flex flex-col h-full z-10 text-sm shrink-0 shadow-[inset_1px_0_0_rgba(255,224,178,0.08)]">
       {/* Abas */}
-      <div className="flex items-center h-[36px] bg-[#1e1e23] border-b border-[#333]">
+      <div className="flex items-center h-[36px] bg-[#1b120c] border-b-2 border-[#523722]">
         <div className="flex-1 flex h-full">
           {tabs.map(tab => (
             <button
               key={tab.id}
               onClick={() => { props.sound.playClick(); setActiveTab(tab.id); }}
               className={`flex-1 h-full flex items-center justify-center text-xs font-semibold transition-colors relative
-                ${activeTab === tab.id ? 'text-white' : 'text-[#888] hover:text-[#bbb] bg-[#1a1a1f]/50'}
+                ${activeTab === tab.id ? 'text-[#f6ead3] bg-[#2e1f15]' : 'text-[#9c8262] hover:text-[#f6ead3] bg-[#1b120c]'}
               `}
             >
-              {activeTab === tab.id && <div className="absolute top-0 left-0 right-0 h-0.5 bg-blue-500" />}
+              {activeTab === tab.id && <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#f0c46c]" />}
               {tab.label}
             </button>
           ))}
@@ -1475,7 +1499,7 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
         {props.setShowRightPanel && (
           <button
             onClick={() => { props.sound.playClick(); props.setShowRightPanel!(false); }}
-            className="w-8 h-full flex items-center justify-center text-gray-500 hover:text-white hover:bg-white/10 transition-colors border-l border-[#333]"
+            className="w-8 h-full flex items-center justify-center text-[#9c8262] hover:text-[#fff6e3] hover:bg-[#38271c] transition-colors border-l border-[#523722]"
             title="Ocultar Painel Lateral"
           >
             <X size={14} />
@@ -1490,7 +1514,7 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
           <div className="flex flex-col gap-4">
             {/* Roda de Cores HSV Profissional */}
             <div className="flex flex-col items-center">
-              <div className="w-full h-44 rounded-xl overflow-hidden shadow-xl border border-[#444] custom-color-picker">
+              <div className="w-full h-44 rounded-md overflow-hidden border-2 border-[#523722] custom-color-picker">
                 <HexColorPicker 
                   color={props.currentColor} 
                   onChange={props.setCurrentColor}
@@ -1502,11 +1526,11 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             {/* Input HEX & Preview & Salvar */}
             <div className="flex items-center gap-2">
               <div 
-                className="w-10 h-10 rounded-xl border border-[#444] shadow-inner shrink-0"
+                className="w-10 h-10 rounded border-2 border-[#523722] shrink-0"
                 style={{ backgroundColor: props.currentColor }}
               />
               <div className="flex flex-col flex-1">
-                <label className="text-[#888] text-[9px] font-bold uppercase tracking-wider mb-0.5">HEX</label>
+                <label className="text-[#9c8262] text-[9px] font-bold uppercase tracking-wider mb-0.5">HEX</label>
                 <input 
                   type="text" 
                   value={props.currentColor.toUpperCase()}
@@ -1514,16 +1538,16 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                     const val = e.target.value;
                     if (/^#[0-9A-F]{0,6}$/i.test(val)) props.setCurrentColor(val);
                   }}
-                  className="bg-[#1a1a1f] border border-[#444] rounded-lg px-2 py-1 text-white text-xs font-mono font-bold w-full focus:border-blue-500 focus:outline-none uppercase"
+                  className="bg-[#1b120c] border border-[#523722] rounded px-2 py-1 text-[#f6ead3] text-xs font-mono font-bold w-full focus:border-[#f0c46c] focus:outline-none uppercase"
                 />
               </div>
               {props.saveColorToFavorites && (
                 <button
                   onClick={() => { props.sound.playClick(); props.saveColorToFavorites?.(props.currentColor); }}
-                  className={`p-2.5 rounded-xl border transition-all flex items-center justify-center shrink-0 active:scale-95 ${
+                  className={`p-2.5 rounded border transition-all flex items-center justify-center shrink-0 active:translate-y-0.5 ${
                     props.savedUserColors?.some(c => c.toLowerCase() === props.currentColor.toLowerCase())
-                      ? 'bg-amber-400 text-black border-amber-300 shadow-md'
-                      : 'bg-white/5 hover:bg-amber-400/20 text-amber-300 border-amber-400/30'
+                      ? 'bg-[#d98a26] text-[#140d08] border-[#f0c46c]'
+                      : 'bg-[#1b120c] hover:bg-[#38271c] text-[#f5c258] border-[#523722]'
                   }`}
                   title="Salvar esta cor nas Cores Salvas"
                 >
@@ -1535,7 +1559,7 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             {props.onOpenExtractor && (
               <button
                 onClick={() => { props.sound.playClick(); props.onOpenExtractor?.(); }}
-                className="w-full py-2.5 px-3 bg-white/5 hover:bg-white/10 text-white font-black text-xs uppercase tracking-wider rounded-xl border border-white/10 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-md my-1"
+                className="w-full py-2.5 px-3 bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] font-black text-xs uppercase tracking-wider rounded border-2 border-[#523722] transition-all flex items-center justify-center gap-2 active:translate-y-0.5 my-1"
               >
                 <Palette size={14} />
                 <span>Extrair Paleta por Foto</span>
@@ -1608,14 +1632,14 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             </div>
 
             {/* Configurações de Fundo do Canvas */}
-            <div className="bg-[#1a1a1f] p-2.5 rounded-lg border border-[#333] space-y-2">
+            <div className="bg-[#1b120c] p-2.5 rounded-md border-2 border-[#523722] space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Fundo da Folha</span>
+                <span className="text-[10px] font-bold text-[#cbb292] uppercase tracking-wider">Fundo da Folha</span>
                 {props.setTransparentBackground && (
                   <button
                     onClick={() => { props.sound.playClick(); props.setTransparentBackground!(!props.transparentBackground); }}
-                    className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
-                      props.transparentBackground ? 'bg-blue-600 text-white' : 'bg-white/10 text-gray-400'
+                    className={`px-2 py-0.5 rounded border text-[9px] font-bold uppercase ${
+                      props.transparentBackground ? 'bg-[var(--accent-color)] border-[#f5d799]/50 text-[#140d08]' : 'bg-[#2a1c13] border-[#523722] text-[#cbb292]'
                     }`}
                   >
                     {props.transparentBackground ? 'Transparente (PNG)' : 'Sólido'}
@@ -1624,20 +1648,20 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
               </div>
               {props.setCanvasBackgroundColor && !props.transparentBackground && (
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-400">Cor Fundo:</span>
+                  <span className="text-[10px] text-[#cbb292]">Cor Fundo:</span>
                   <input
                     type="color"
                     value={props.canvasBackgroundColor || "#ffffff"}
                     onChange={(e) => props.setCanvasBackgroundColor!(e.target.value)}
-                    className="w-6 h-6 rounded cursor-pointer border border-[#444] bg-transparent"
+                    className="w-6 h-6 rounded cursor-pointer border-2 border-[#6e4826] bg-transparent"
                   />
-                  <span className="text-xs font-mono font-bold">{props.canvasBackgroundColor || "#ffffff"}</span>
+                  <span className="text-xs font-mono font-bold text-[#f6ead3]">{props.canvasBackgroundColor || "#ffffff"}</span>
                 </div>
               )}
             </div>
 
             {/* Lista de Camadas */}
-            <div className="flex-1 overflow-y-auto bg-[#1a1a1f] rounded-lg border border-[#333] custom-scrollbar max-h-60">
+            <div className="flex-1 overflow-y-auto bg-[#1b120c] rounded-md border-2 border-[#523722] custom-scrollbar max-h-60">
               {[...props.layers].reverse().map((layer, reverseIndex) => {
                 const actualIndex = props.layers.length - 1 - reverseIndex;
                 const isSelected = props.currentLayer === actualIndex;
@@ -1646,8 +1670,8 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                   <div 
                     key={layer.id}
                     onClick={() => props.setCurrentLayer(actualIndex)}
-                    className={`flex items-center gap-2 p-2 border-b border-[#333] cursor-pointer group transition-colors
-                      ${isSelected ? 'bg-blue-600/30 border-l-4 border-l-blue-500' : 'hover:bg-white/5'}
+                    className={`flex items-center gap-2 p-2 border-b border-[#402b1c] cursor-pointer group transition-colors
+                      ${isSelected ? 'bg-[#362417] border-l-4 border-l-[#f5c258]' : 'hover:bg-[#2a1c13]'}
                     `}
                   >
                     {/* Visibilidade */}
@@ -1710,16 +1734,16 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
             
             {/* Opacidade da Camada Selecionada */}
             {props.layers[props.currentLayer] && (
-              <div className="flex items-center gap-2 p-2 bg-[#1a1a1f] rounded-lg border border-[#333]">
-                <span className="text-[#888] text-xs font-medium">Opacidade:</span>
+              <div className="flex items-center gap-2 p-2 bg-[#1b120c] rounded-md border-2 border-[#523722]">
+                <span className="text-[#cbb292] text-xs font-medium">Opacidade:</span>
                 <input 
                   type="range" 
                   min="0" max="100" 
                   value={Math.round((props.layers[props.currentLayer].opacity ?? 1) * 100)}
                   onChange={(e) => props.updateLayerOpacity(props.currentLayer, Number(e.target.value) / 100)}
-                  className="flex-1 h-1 bg-[#333] rounded appearance-none cursor-pointer accent-blue-500"
+                  className="flex-1 h-1.5 bg-[#140d08] rounded appearance-none cursor-pointer accent-[var(--accent-color)]"
                 />
-                <span className="text-xs text-white font-mono font-bold w-8 text-right">
+                <span className="text-xs text-[#f6ead3] font-mono font-bold w-8 text-right">
                   {Math.round((props.layers[props.currentLayer].opacity ?? 1) * 100)}%
                 </span>
               </div>
@@ -1734,8 +1758,8 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
               <button 
                 onClick={props.handleUndo}
                 disabled={!props.canUndo}
-                className={`flex-1 py-1.5 rounded text-xs font-bold flex items-center justify-center gap-1.5 border transition-all
-                  ${props.canUndo ? 'bg-blue-600 border-blue-500 text-white hover:bg-blue-500 shadow-md' : 'bg-[#1a1a1f] border-[#222] text-[#555] cursor-not-allowed'}
+                className={`flex-1 py-1.5 rounded text-xs font-bold flex items-center justify-center gap-1.5 border-2 transition-all
+                  ${props.canUndo ? 'bg-[var(--accent-color)] border-[#f5d799]/50 text-[#140d08] hover:brightness-110' : 'bg-[#1b120c] border-[#3d281a] text-[#7a6045] cursor-not-allowed'}
                 `}
               >
                 <RotateCcw size={13} /> Desfazer
@@ -1743,20 +1767,20 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
               <button 
                 onClick={props.handleRedo}
                 disabled={!props.canRedo}
-                className={`flex-1 py-1.5 rounded text-xs font-bold flex items-center justify-center gap-1.5 border transition-all
-                  ${props.canRedo ? 'bg-blue-600 border-blue-500 text-white hover:bg-blue-500 shadow-md' : 'bg-[#1a1a1f] border-[#222] text-[#555] cursor-not-allowed'}
+                className={`flex-1 py-1.5 rounded text-xs font-bold flex items-center justify-center gap-1.5 border-2 transition-all
+                  ${props.canRedo ? 'bg-[var(--accent-color)] border-[#f5d799]/50 text-[#140d08] hover:brightness-110' : 'bg-[#1b120c] border-[#3d281a] text-[#7a6045] cursor-not-allowed'}
                 `}
               >
                 <RotateCw size={13} /> Refazer
               </button>
             </div>
 
-            <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider pt-2 border-t border-white/5">
+            <div className="text-[10px] font-bold text-[#cbb292] uppercase tracking-wider pt-2 border-t border-[#402b1c]">
               Linha do Tempo de Ações
             </div>
 
             {/* Lista Dinâmica de Histórico */}
-            <div className="bg-[#1a1a1f] rounded-lg border border-[#333] p-1 custom-scrollbar max-h-72 overflow-y-auto space-y-1">
+            <div className="bg-[#1b120c] rounded-md border-2 border-[#523722] p-1 custom-scrollbar max-h-72 overflow-y-auto space-y-1">
               {props.history && props.history.length > 0 ? (
                 props.history.map((step: any, idx: number) => {
                   const isCurrent = props.historyIndex === idx;
@@ -1767,10 +1791,10 @@ const DesktopRightPanel: React.FC<{ props: DesktopModeLayoutProps }> = ({ props 
                       onClick={() => props.setHistoryIndex && props.setHistoryIndex(idx)}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs text-left transition-all ${
                         isCurrent 
-                          ? 'bg-blue-600 text-white font-bold' 
+                          ? 'bg-[var(--accent-color)] text-[#140d08] font-bold' 
                           : isFuture 
-                          ? 'text-gray-600 hover:bg-white/5' 
-                          : 'text-gray-300 hover:bg-white/5'
+                          ? 'text-[#7a6045] hover:bg-[#2a1c13]' 
+                          : 'text-[#e8d5b7] hover:bg-[#2a1c13]'
                       }`}
                     >
                       <span className="truncate">Passo #{idx + 1}</span>
@@ -1868,8 +1892,8 @@ const DesktopStatusBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                 {props.setOnionSkin && (
                   <button
                     onClick={() => { props.sound.playClick(); props.setOnionSkin!(!props.onionSkin); }}
-                    className={`px-2.5 py-1 rounded-none text-[10px] font-bold flex items-center gap-1 transition-all ${
-                      props.onionSkin ? 'bg-cyan-600 text-white shadow-sm' : 'bg-[#252529] text-gray-400 border border-[#444] hover:text-white'
+                    className={`px-2.5 py-1 rounded border text-[10px] font-bold flex items-center gap-1 transition-all ${
+                      props.onionSkin ? 'bg-[#163a24] text-[#86efac] border-[#2f6f44]' : 'bg-[#2a1c13] text-[#cbb292] border-[#523722] hover:text-[#f6ead3]'
                     }`}
                     title="Onion Skin (Rastro de Quadros Passados e Futuros)"
                   >
@@ -1914,7 +1938,7 @@ const DesktopStatusBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setIsTimelineExpanded(!isTimelineExpanded)}
-                className="px-2 py-1 text-gray-400 hover:text-white bg-[#252529] border border-[#444] rounded-none transition-all flex items-center gap-1 text-[10px] font-bold uppercase"
+                className="px-2 py-1 text-[#cbb292] hover:text-[#f6ead3] bg-[#2a1c13] border border-[#523722] rounded transition-all flex items-center gap-1 text-[10px] font-bold uppercase"
               >
                 {isTimelineExpanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
                 <span>{isTimelineExpanded ? 'Recolher' : 'Expandir'}</span>
@@ -1929,10 +1953,10 @@ const DesktopStatusBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
               return (
                 <div
                   key={frame.id || idx}
-                  className={`relative flex flex-col items-center group shrink-0 transition-all border-2 rounded-none p-0 bg-white ${
+                  className={`relative flex flex-col items-center group shrink-0 transition-all border-2 rounded-sm p-0 bg-white ${
                     isActive
-                      ? 'border-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.6)] ring-2 ring-blue-500'
-                      : 'border-[#444] hover:border-gray-400'
+                      ? 'border-[#f5c258] ring-2 ring-[#f5c258]'
+                      : 'border-[#523722] hover:border-[#b58450]'
                   }`}
                 >
                   {/* Container da Prévias Brancas do Quadro sem arredondamento (1:1 Quadrado Perfeito) */}
@@ -1945,7 +1969,7 @@ const DesktopStatusBar: React.FC<{ props: DesktopModeLayoutProps }> = ({ props }
                   >
                     <MiniCanvas frame={frame} width={props.width} height={props.height} isActive={isActive} />
                     <span className={`absolute top-0 left-0 text-[9px] font-mono font-bold px-1 rounded-none z-10 ${
-                      isActive ? 'bg-blue-600 text-white' : 'bg-black/80 text-gray-300'
+                      isActive ? 'bg-[#c9721c] text-[#140d08]' : 'bg-[#140d08]/90 text-[#e8d5b7]'
                     }`}>
                       #{idx + 1}
                     </span>
@@ -2068,7 +2092,7 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
         {/* Botão Flutuante Discreto para Restaurar Interface */}
         <button
           onClick={() => setZenMode(false)}
-          className="fixed top-3 right-3 z-[999999] bg-[#121218]/90 backdrop-blur-xl border-2 border-indigo-500/70 text-indigo-300 hover:text-white px-3.5 py-1.5 rounded-full shadow-2xl flex items-center gap-2 text-xs font-black transition-all hover:scale-105 active:scale-95 cursor-pointer"
+          className="fixed top-3 right-3 z-[999999] bg-[#241811] border-2 border-[#f0c46c] text-[#f5c258] hover:text-[#fff6e3] px-3.5 py-1.5 rounded-md shadow-[0_3px_0_#090503] flex items-center gap-2 text-xs font-black transition-all active:translate-y-0.5 cursor-pointer"
           title="Restaurar Interface Completa (Pressione a tecla Tab)"
         >
           <EyeOff size={16} />
@@ -2079,7 +2103,7 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
   }
 
   return (
-    <div className="fixed inset-0 bg-[#1a1a1f] text-white flex flex-col overflow-hidden max-h-screen w-screen">
+    <div className="fixed inset-0 bg-[#140e0a] text-[#f6ead3] flex flex-col overflow-hidden max-h-screen w-screen">
       {/* 1. TOPO: Menu Bar + Toolbar (Fixo e com rolagem horizontal em telas pequenas) */}
       <div className="flex flex-col shrink-0 overflow-x-auto hide-scrollbar">
         <DesktopMenuBar props={propsWithUI} />
@@ -2090,8 +2114,8 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
         {showLeftTools && <DesktopToolPanel props={propsWithUI} />}
         
-        <div className="flex-1 relative overflow-hidden bg-[#121214] shadow-inner min-w-0 min-h-0">
-          <div className="absolute inset-0 bg-[url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/ENF5gO6f6Hw4agDDMAkDAh3/BwCz4gYf6J4+aQAAAABJRU5ErkJggg==')] opacity-10 pointer-events-none" />
+        <div className="flex-1 relative overflow-hidden bg-[#140d08] shadow-inner min-w-0 min-h-0">
+          <div className="absolute inset-0 pixel-grid-bg opacity-45 pointer-events-none" />
           
           <div className="absolute inset-0 z-10 overflow-hidden">
             {props.children}
@@ -2106,7 +2130,7 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
           {!showRightPanel && (
             <button
               onClick={() => setShowRightPanel(true)}
-              className="absolute right-3 top-16 z-30 bg-[#1e1e24]/90 backdrop-blur-md border border-[#444] text-indigo-400 hover:text-white p-2 rounded-xl shadow-xl flex items-center gap-1.5 text-xs font-bold transition-all hover:scale-105 active:scale-95"
+              className="absolute right-3 top-16 z-30 bg-[#241811] border-2 border-[#8b5a2b] text-[#f5c258] hover:text-[#fff6e3] p-2 rounded-md shadow-[0_3px_0_#090503] flex items-center gap-1.5 text-xs font-bold transition-all active:translate-y-0.5"
               title="Abrir Painel de Camadas e Cores"
             >
               <LayersIcon size={16} />
@@ -2116,16 +2140,16 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
 
           {/* Vertical Zoom Bar */}
           {props.setZoom && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center bg-[#1a1a1f]/90 backdrop-blur border border-[#333] shadow-xl rounded-full p-2 gap-3">
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center pixel-floating-panel rounded-lg p-2 gap-3">
               <button 
                 onClick={() => props.handleZoomIn()} 
-                className="text-gray-400 hover:text-white p-1.5 bg-white/5 hover:bg-white/10 rounded-full transition-colors flex items-center justify-center"
+                className="text-[#d8c29d] hover:text-[#fff6e3] p-1.5 bg-[#1b120c] hover:bg-[#38271c] border border-[#523722] rounded transition-colors flex items-center justify-center"
                 title="Aumentar Zoom"
               >
                 <Plus size={14} strokeWidth={3} />
               </button>
               
-              <div className="h-32 w-1.5 bg-[#111] rounded-full border border-[#333] relative flex justify-center">
+              <div className="h-32 w-1.5 bg-[#140d08] rounded border border-[#523722] relative flex justify-center">
                 <input
                   type="range"
                   min="0.5"
@@ -2139,20 +2163,20 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
                 
                 {/* Track Activo Visual */}
                 <div 
-                  className="absolute bottom-0 w-full bg-[var(--accent-color)] rounded-full pointer-events-none transition-all duration-75"
+                  className="absolute bottom-0 w-full bg-[var(--accent-color)] rounded pointer-events-none transition-all duration-75"
                   style={{ height: `${Math.min(100, Math.max(0, ((props.zoom - 0.5) / 9.5) * 100))}%` }}
                 />
 
                 {/* Thumb Visual (Simulado) */}
                 <div 
-                  className="absolute w-3 h-3 bg-white rounded-full shadow-md pointer-events-none transition-all duration-75 border-2 border-[var(--accent-color)] -ml-[3px]"
+                  className="absolute w-3 h-3 bg-[#f6ead3] rounded-[2px] border-2 border-[#120a06] pointer-events-none transition-all duration-75 -ml-[3px]"
                   style={{ bottom: `calc(${Math.min(100, Math.max(0, ((props.zoom - 0.5) / 9.5) * 100))}% - 6px)` }}
                 />
               </div>
 
               <button 
                 onClick={() => props.handleZoomOut()} 
-                className="text-gray-400 hover:text-white p-1.5 bg-white/5 hover:bg-white/10 rounded-full transition-colors flex items-center justify-center"
+                className="text-[#d8c29d] hover:text-[#fff6e3] p-1.5 bg-[#1b120c] hover:bg-[#38271c] border border-[#523722] rounded transition-colors flex items-center justify-center"
                 title="Diminuir Zoom"
               >
                 <Minus size={14} strokeWidth={3} />
@@ -2189,14 +2213,14 @@ export const DesktopModeLayout: React.FC<DesktopModeLayoutProps> = (props) => {
           height: 6px;
         }
         .custom-scrollbar::-webkit-scrollbar-track {
-          background: #1a1a1f; 
+          background: #140d08; 
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #444; 
+          background: #6e4826; 
           border-radius: 3px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #555; 
+          background: #8b5a2b; 
         }
         .hide-arrows::-webkit-outer-spin-button,
         .hide-arrows::-webkit-inner-spin-button {

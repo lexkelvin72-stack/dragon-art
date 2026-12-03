@@ -8,6 +8,8 @@ interface ToolButtonProps {
   active?: boolean;
   onClick?: (e: React.MouseEvent) => void;
   color?: string;
+  badge?: string;
+  className?: string;
   onPointerDown?: (e: React.PointerEvent) => void;
   onPointerMove?: (e: React.PointerEvent) => void;
   onPointerUp?: (e: React.PointerEvent) => void;
@@ -20,22 +22,24 @@ interface ToolButtonProps {
   onMouseLeave?: () => void;
 }
 
-export const ToolButton: React.FC<ToolButtonProps> = React.memo(({ 
-  id, 
-  icon, 
-  active, 
-  onClick, 
-  color, 
-  onPointerDown, 
-  onPointerMove, 
-  onPointerUp, 
-  label, 
+export const ToolButton: React.FC<ToolButtonProps> = React.memo(({
+  id,
+  icon,
+  active,
+  onClick,
+  color,
+  badge,
+  className = '',
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  label,
   shortcutKey,
   tooltip,
   isBlurred,
   isHovered,
   onMouseEnter,
-  onMouseLeave
+  onMouseLeave,
 }) => {
   const { show, hide } = useTooltip();
   const tooltipTimer = useRef<NodeJS.Timeout | null>(null);
@@ -48,70 +52,114 @@ export const ToolButton: React.FC<ToolButtonProps> = React.memo(({
     }
   }, []);
 
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    clearTimer();
-    if (tooltip && label) {
-      tooltipTimer.current = setTimeout(() => {
-        tooltipTimer.current = null;
-        if (btnRef.current) {
-          const rect = btnRef.current.getBoundingClientRect();
-          show(label, tooltip, rect);
-        }
-      }, 700);
-    }
-    if (onPointerDown) onPointerDown(e);
-  }, [tooltip, label, show, onPointerDown, clearTimer]);
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      clearTimer();
+      if (tooltip && label) {
+        tooltipTimer.current = setTimeout(() => {
+          tooltipTimer.current = null;
+          if (btnRef.current) {
+            const rect = btnRef.current.getBoundingClientRect();
+            show(label, tooltip, rect);
+          }
+        }, 700);
+      }
+      if (onPointerDown) onPointerDown(e);
+    },
+    [tooltip, label, show, onPointerDown, clearTimer]
+  );
 
-  const handlePointerUp = useCallback((e: React.PointerEvent) => {
-    clearTimer();
-    hide(); // Auto-dismiss tooltip when finger lifts
-    if (onPointerUp) onPointerUp(e);
-  }, [clearTimer, hide, onPointerUp]);
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent) => {
+      clearTimer();
+      hide();
+      if (onPointerUp) onPointerUp(e);
+    },
+    [clearTimer, hide, onPointerUp]
+  );
 
-  const handlePointerLeave = useCallback((e: React.PointerEvent) => {
-    clearTimer();
-    hide();
-    if (onMouseLeave) onMouseLeave();
-    if (onPointerUp) onPointerUp(e);
-  }, [clearTimer, hide, onPointerUp, onMouseLeave]);
+  const handlePointerLeave = useCallback(
+    (e: React.PointerEvent) => {
+      clearTimer();
+      hide();
+      if (onMouseLeave) onMouseLeave();
+      if (onPointerUp) onPointerUp(e);
+    },
+    [clearTimer, hide, onPointerUp, onMouseLeave]
+  );
 
   const btnSize = 'calc(44px * var(--ui-scale))';
 
   return (
-    <div 
-      className="flex items-center justify-center flex-shrink-0 relative transition-transform duration-300 ease-out" 
+    <div
+      data-tool-id={id}
+      className="flex items-center justify-center flex-shrink-0 relative transition-transform duration-100 ease-out"
       style={{ width: btnSize, height: btnSize }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <button 
+      <button
         ref={btnRef}
-        onClick={(e) => { sound.playClick(); if (onClick) onClick(e); }}
+        title={label ? (shortcutKey ? `${label} (${shortcutKey})` : label) : undefined}
+        onClick={(e) => {
+          sound.playClick();
+          if (onClick) onClick(e);
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerLeave}
         onPointerCancel={handlePointerLeave}
-        className={`flex items-center justify-center rounded-2xl transition-all duration-300 ease-out transform ${
-          active 
-            ? 'bg-gradient-to-tr from-[var(--accent-color)] to-[var(--bg-element)] text-white shadow-[0_0_20px_var(--accent-color)] scale-110 -translate-y-1.5 border-2 border-white/50 ring-2 ring-[var(--accent-color)]/60 z-20' 
+        className={`flex items-center justify-center rounded-md transition-all duration-100 ease-out transform relative ${
+          active
+            ? 'bg-[var(--accent-color)] text-[#fff6e3] border-2 border-[#f0c46c] shadow-[inset_2px_2px_0_rgba(255,235,190,0.35),inset_-2px_-2px_0_rgba(0,0,0,0.45),0_3px_0_#0e0805] -translate-y-0.5 z-20'
             : isHovered
-              ? 'bg-[#222232] text-white shadow-[0_8px_25px_rgba(0,0,0,0.6)] scale-115 -translate-y-1.5 border border-white/30 z-30'
-              : 'bg-[#181824]/80 hover:bg-[#222232] text-white/80 hover:text-white border border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.4)] backdrop-blur-md hover:scale-110 hover:-translate-y-1'
-        } relative`}
-        style={{ 
-          width: 'calc(42px * var(--ui-scale))', 
-          height: 'calc(42px * var(--ui-scale))',
-          minWidth: 'calc(42px * var(--ui-scale))',
-          minHeight: 'calc(42px * var(--ui-scale))'
+            ? 'bg-[var(--bg-element)] text-[#fff6e3] border-2 border-[#d4a359] shadow-[inset_2px_2px_0_rgba(255,224,178,0.2),inset_-2px_-2px_0_rgba(0,0,0,0.4),0_3px_0_#0e0805] -translate-y-0.5 z-30'
+            : isBlurred
+            ? 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-2 border-[#120a06] shadow-[inset_0_0_0_1px_var(--border-subtle)] opacity-90 hover:opacity-100'
+            : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-element)] text-[var(--text-primary)] hover:text-[#fff6e3] border-2 border-[#120a06] shadow-[inset_0_0_0_1px_var(--border-strong),inset_2px_2px_0_rgba(255,224,178,0.08),0_2px_0_#0e0805] hover:-translate-y-0.5'
+        } ${className}`}
+        style={{
+          width: 'calc(40px * var(--ui-scale))',
+          height: 'calc(40px * var(--ui-scale))',
+          minWidth: 'calc(40px * var(--ui-scale))',
+          minHeight: 'calc(40px * var(--ui-scale))',
         }}
       >
-        <div style={{ transform: 'scale(calc(1.05 * var(--ui-scale)))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div
+          style={{
+            transform: 'scale(calc(1.0 * var(--ui-scale)))',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           {icon}
         </div>
-        {color && <div className="absolute top-1 right-1 w-3 h-3 rounded-full border border-black/80 shadow-md ring-1 ring-white/50" style={{ backgroundColor: color }} />}
+
+        {/* Pixel active bar indicator */}
+        {active && (
+          <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-4 h-1 bg-[#ffe29a] border border-[#120a06] rounded-none" />
+        )}
+
+        {/* Color indicator dot */}
+        {color && (
+          <div
+            className="absolute top-1 right-1 w-2.5 h-2.5 border border-black shadow-sm ring-1 ring-white/70"
+            style={{ backgroundColor: color }}
+          />
+        )}
+
+        {/* Pixel size/value badge */}
+        {badge && (
+          <span className="absolute -bottom-1 -right-1 bg-[#140d08] text-[#f5d799] border border-[#8b5a2b] px-1 py-[1px] text-[7px] font-pixel leading-none shadow-[0_1px_0_#090503] pointer-events-none rounded-[2px]">
+            {badge}
+          </span>
+        )}
+
+        {/* PC Keyboard shortcut */}
         {shortcutKey && (
-          <div className="absolute -top-1 -right-1 bg-black/80 text-amber-300 text-[8px] font-black px-1 rounded border border-amber-400/40 z-20 shadow-md pointer-events-none uppercase hidden lg:block">
+          <div className="absolute -top-1 -right-1 bg-[#0b0f17]/90 text-amber-300 text-[7px] font-black px-1 border border-amber-400/40 z-20 shadow-md pointer-events-none uppercase hidden lg:block">
             {shortcutKey}
           </div>
         )}

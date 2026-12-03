@@ -110,31 +110,31 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[7000] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-xl">
+      <div className="fixed inset-0 z-[7000] flex items-center justify-center p-3 sm:p-5 bg-black/85">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="w-full max-w-xl bg-[#14141e] rounded-[32px] border border-white/15 shadow-[0_0_60px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col max-h-[90vh]"
+          className="w-full max-w-xl pixel-floating-panel rounded-lg overflow-hidden flex flex-col max-h-[90vh]"
         >
           {/* Header */}
-          <div className="p-5 border-b border-white/10 flex items-center justify-between bg-black/40">
+          <div className="px-5 py-3.5 border-b-2 border-[#523722] flex items-center justify-between bg-[#362417]">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-white/10 text-white rounded-2xl font-black border border-white/15 shadow-md">
+              <div className="p-2 bg-[#1b120c] text-[#f5c258] rounded-md font-black border border-[#6e4826]">
                 <Palette size={20} />
               </div>
               <div>
-                <span className="text-[10px] font-black uppercase text-white/50 tracking-widest block">
-                  FERRAMENTA AVANÇADA
+                <span className="text-[10px] font-black uppercase text-[#cbb292] tracking-widest block">
+                  OFICINA DE CORES
                 </span>
-                <h3 className="text-lg font-black text-white uppercase tracking-tight">
+                <h3 className="font-pixel text-sm text-[#f6ead3] uppercase tracking-tight">
                   Extrator de Paleta por Foto
                 </h3>
               </div>
             </div>
             <button
               onClick={() => { sound.playClick(); onClose(); }}
-              className="p-2.5 bg-white/5 hover:bg-red-500/20 hover:text-red-400 text-white/70 rounded-2xl border border-white/10 transition-all active:scale-95"
+              className="p-2 bg-[#1b120c] hover:bg-[#5c201b] text-[#d8c29d] hover:text-[#fff6e3] rounded-md border border-[#523722] transition-all active:scale-95"
             >
               <X size={18} />
             </button>
@@ -144,33 +144,33 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
           <div className="p-5 overflow-y-auto space-y-5 custom-scrollbar flex-1">
             {/* Upload Area */}
             {!imagePreview ? (
-              <label className="border-2 border-dashed border-white/20 hover:border-white/40 bg-white/5 hover:bg-white/10 rounded-3xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all group">
+              <label className="border-2 border-dashed border-[#8b5a2b] hover:border-[#f0c46c] bg-[#1b120c] hover:bg-[#2a1c13] rounded-lg p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all group">
                 <input
                   type="file"
                   accept="image/*"
                   onChange={handleImageUpload}
                   className="hidden"
                 />
-                <div className="p-4 bg-white/10 text-white rounded-2xl border border-white/20 shadow-xl group-hover:scale-110 transition-transform mb-3">
+                <div className="p-4 bg-[#362417] text-[#f5c258] rounded-md border-2 border-[#6e4826] shadow-[0_3px_0_#090503] group-hover:scale-105 transition-transform mb-3">
                   <Upload size={28} />
                 </div>
-                <span className="text-sm font-black text-white uppercase tracking-wider block">
-                  Selecione ou Arraste uma Foto
+                <span className="text-sm font-black text-[#f6ead3] uppercase tracking-wider block">
+                  Importar Foto do Dispositivo
                 </span>
-                <span className="text-xs text-white/50 font-bold mt-1">
-                  PNG, JPG ou WEBP de qualquer dimensão
+                <span className="text-xs text-[#cbb292] font-bold mt-1">
+                  PNG, JPG ou WEBP • Extrai cores automaticamente
                 </span>
               </label>
             ) : (
               <div className="space-y-4">
                 {/* Image Preview & Change Button */}
-                <div className="relative rounded-2xl overflow-hidden border border-white/10 max-h-48 bg-black/60 flex items-center justify-center">
+                <div className="relative rounded-md overflow-hidden border-2 border-[#523722] max-h-48 bg-[#140d08] flex items-center justify-center">
                   <img
                     src={imagePreview}
                     alt="Preview"
                     className="max-h-48 object-contain"
                   />
-                  <label className="absolute bottom-2 right-2 px-3 py-1.5 bg-black/80 hover:bg-white/20 text-white text-xs font-bold rounded-xl border border-white/20 cursor-pointer transition-all">
+                  <label className="absolute bottom-2 right-2 px-3 py-1.5 bg-[#241811] hover:bg-[#362417] text-[#f6ead3] text-xs font-bold rounded border-2 border-[#8b5a2b] cursor-pointer transition-all">
                     <input
                       type="file"
                       accept="image/*"
@@ -182,8 +182,8 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
                 </div>
 
                 {/* Color Count Selector */}
-                <div className="flex items-center justify-between bg-black/30 p-3 rounded-2xl border border-white/5">
-                  <span className="text-xs font-bold text-white/70 uppercase">
+                <div className="flex items-center justify-between bg-[#1b120c] p-3 rounded-md border-2 border-[#523722]">
+                  <span className="text-xs font-bold text-[#d8c29d] uppercase">
                     Quantidade de Cores:
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -191,10 +191,10 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
                       <button
                         key={num}
                         onClick={() => handleColorCountChange(num)}
-                        className={`px-3 py-1 rounded-xl text-xs font-black transition-all border ${
+                        className={`px-3 py-1 rounded text-xs font-black transition-all border ${
                           colorCount === num
-                            ? 'bg-white/20 text-white border-white/40 shadow-md'
-                            : 'bg-white/5 text-white/60 border-white/5 hover:bg-white/10'
+                            ? 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]'
+                            : 'bg-[#241811] text-[#cbb292] border-[#523722] hover:text-[#f6ead3]'
                         }`}
                       >
                         {num}
@@ -205,10 +205,10 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
 
                 {/* Extracted Swatches */}
                 <div>
-                  <span className="text-[10px] font-black uppercase text-white/50 tracking-widest block mb-2">
+                  <span className="text-[10px] font-black uppercase text-[#cbb292] tracking-widest block mb-2">
                     CORES EXTRAÍDAS DA FOTO ({extractedColors.length})
                   </span>
-                  <div className="grid grid-cols-8 sm:grid-cols-8 gap-2 p-3 bg-black/40 rounded-2xl border border-white/10">
+                  <div className="grid grid-cols-8 sm:grid-cols-8 gap-2 p-3 bg-[#140d08] rounded-md border-2 border-[#523722]">
                     {extractedColors.map((hex, idx) => (
                       <button
                         key={idx}
@@ -218,12 +218,12 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
                           sound.playColorSound();
                           setTimeout(() => setCopiedColor(null), 1200);
                         }}
-                        className="group relative aspect-square rounded-xl border border-black/40 shadow-lg hover:scale-110 transition-transform cursor-pointer"
+                        className="group relative aspect-square rounded border-2 border-[#120a06] hover:border-[#f0c46c] hover:scale-110 transition-transform cursor-pointer"
                         style={{ backgroundColor: hex }}
                         title={`Selecionar ${hex.toUpperCase()}`}
                       >
                         {copiedColor === hex && (
-                          <div className="absolute inset-0 bg-black/60 rounded-xl flex items-center justify-center text-white">
+                          <div className="absolute inset-0 bg-black/60 rounded flex items-center justify-center text-white">
                             <Check size={12} strokeWidth={3} />
                           </div>
                         )}
@@ -234,7 +234,7 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
 
                 {/* Palette Name Input */}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black uppercase text-white/50 tracking-wider block">
+                  <label className="text-[10px] font-black uppercase text-[#cbb292] tracking-wider block">
                     Nome da Paleta
                   </label>
                   <input
@@ -242,7 +242,7 @@ export const ImagePaletteExtractorModal: React.FC<ImagePaletteExtractorModalProp
                     value={paletteName}
                     onChange={(e) => setPaletteName(e.target.value)}
                     placeholder="Ex: Minha Paleta do Pôr do Sol"
-                    className="w-full px-4 py-2.5 bg-black/50 border border-white/10 rounded-2xl text-white text-xs font-bold focus:border-white/30 focus:outline-none"
+                    className="w-full px-4 py-2.5 bg-[#1b120c] border-2 border-[#523722] rounded-md text-[#f6ead3] text-xs font-bold focus:border-[#f0c46c] focus:outline-none"
                   />
                 </div>
               </div>

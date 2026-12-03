@@ -46,7 +46,7 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
         {onOpenExtractor && (
           <button
             onClick={() => { sound.playClick(); onOpenExtractor(); }}
-            className="px-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 active:scale-95 shadow-md"
+            className="px-2.5 py-1 rounded bg-[#2a1d14] hover:bg-[#38271c] text-[#f6ead3] border border-[#523722] text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1 active:translate-y-0.5"
           >
             <span>+ Extrair de Foto</span>
           </button>
@@ -58,22 +58,22 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
         {/* User Custom Extracted Palettes */}
         {userPalettes.length > 0 && (
           <div className="flex flex-col gap-2 mb-2">
-            <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest px-1">
+            <span className="text-[9px] font-black text-[#f5c258] uppercase tracking-widest px-1">
               🖼️ Minhas Paletas Extraídas ({userPalettes.length})
             </span>
             {userPalettes.map((p, idx) => (
-              <div key={`user-pal-${idx}`} className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-indigo-500/40 transition-all">
+              <div key={`user-pal-${idx}`} className="bg-[#1b120c] border-2 border-[#523722] rounded-md overflow-hidden hover:border-[#8b5a2b] transition-all">
                 <div 
-                  className="flex items-center justify-between p-3 cursor-pointer hover:bg-white/5 transition-colors"
+                  className="flex items-center justify-between p-3 cursor-pointer hover:bg-[#2a1d14] transition-colors"
                   onClick={() => { setExpandedPalette(expandedPalette === `user-${idx}` ? null : `user-${idx}`); sound.playClick(); }}
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex -space-x-1.5">
                       {p.colors.slice(0, 4).map((c, i) => (
-                        <div key={i} className="w-4 h-4 rounded-full border border-black/50 shadow-sm" style={{ backgroundColor: c }} />
+                        <div key={i} className="w-4 h-4 rounded-sm border border-[#120a06]" style={{ backgroundColor: c }} />
                       ))}
                     </div>
-                    <span className="text-[10px] font-bold text-white uppercase tracking-wider">{p.name}</span>
+                    <span className="text-[10px] font-bold text-[#f6ead3] uppercase tracking-wider">{p.name}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -82,23 +82,23 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
                         sound.playClick();
                         setUserPalettes(prev => prev.filter((_, i) => i !== idx));
                       }}
-                      className="p-1 text-white/40 hover:text-red-400 transition-colors"
+                      className="p-1 text-[#9c8262] hover:text-[#f5b4ad] transition-colors"
                       title="Excluir paleta"
                     >
                       <Trash2 size={13} />
                     </button>
-                    {expandedPalette === `user-${idx}` ? <ChevronDown size={14} className="text-white/40" /> : <ChevronRight size={14} className="text-white/40" />}
+                    {expandedPalette === `user-${idx}` ? <ChevronDown size={14} className="text-[#9c8262]" /> : <ChevronRight size={14} className="text-[#9c8262]" />}
                   </div>
                 </div>
                 {expandedPalette === `user-${idx}` && (
-                  <div className="p-3 pt-0 grid grid-cols-8 gap-1.5 border-t border-white/10 animate-in fade-in slide-in-from-top-1 duration-200">
+                  <div className="p-3 pt-0 grid grid-cols-8 gap-1.5 border-t border-[#523722] animate-in fade-in slide-in-from-top-1 duration-200">
                     {p.colors.map((c, i) => (
                       <div 
                         key={i} 
                         role="button"
                         onClick={() => { selectColor(c); sound.playColorSound(); }}
-                        className={`w-full aspect-square rounded-lg border transition-all cursor-pointer hover:scale-110 ${
-                          currentColor.toLowerCase() === c.toLowerCase() ? 'border-indigo-400 scale-110 shadow-lg' : 'border-white/10'
+                        className={`w-full aspect-square rounded border-2 transition-all cursor-pointer hover:scale-110 ${
+                          currentColor.toLowerCase() === c.toLowerCase() ? 'border-[#f0c46c] scale-110' : 'border-[#120a06]'
                         }`}
                         style={{ backgroundColor: c || "transparent" }}
                         title={c ? c.toUpperCase() : ""}
@@ -114,20 +114,20 @@ export const PaletteManager: React.FC<PaletteManagerProps> = ({
         {/* Predefined Palettes */}
         <div className="grid grid-cols-1 gap-2">
           {PREDEFINED_PALETTES.map((p, idx) => (
-            <div key={idx} className="bg-[#111] border border-white/5 rounded-2xl overflow-hidden hover:border-white/10 transition-all">
+            <div key={idx} className="bg-[#1b120c] border-2 border-[#523722] rounded-md overflow-hidden hover:border-[#8b5a2b] transition-all">
               <div 
-                className="flex items-center justify-between p-3 cursor-pointer hover:bg-white/5 transition-colors"
+                className="flex items-center justify-between p-3 cursor-pointer hover:bg-[#2a1d14] transition-colors"
                 onClick={() => { setExpandedPalette(expandedPalette === `pre-${idx}` ? null : `pre-${idx}`); sound.playClick(); }}
               >
                 <div className="flex items-center gap-3">
                   <div className="flex -space-x-1.5">
                     {p.colors.slice(0, 4).map((c, i) => (
-                      <div key={i} className="w-4 h-4 rounded-full border border-black/50 shadow-sm" style={{ backgroundColor: c }} />
+                      <div key={i} className="w-4 h-4 rounded-sm border border-[#120a06]" style={{ backgroundColor: c }} />
                     ))}
                   </div>
-                  <span className="text-[10px] font-bold text-white/80 uppercase tracking-wider">{p.name}</span>
+                  <span className="text-[10px] font-bold text-[#f6ead3] uppercase tracking-wider">{p.name}</span>
                 </div>
-                {expandedPalette === `pre-${idx}` ? <ChevronDown size={14} className="text-white/20" /> : <ChevronRight size={14} className="text-white/20" />}
+                {expandedPalette === `pre-${idx}` ? <ChevronDown size={14} className="text-[#9c8262]" /> : <ChevronRight size={14} className="text-[#9c8262]" />}
               </div>
               {expandedPalette === `pre-${idx}` && (
                 <div className="p-3 pt-0 grid grid-cols-8 gap-1.5 border-t border-white/5 animate-in fade-in slide-in-from-top-1 duration-200">

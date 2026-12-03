@@ -184,7 +184,7 @@ export const SandColorCanvas: React.FC<SandColorCanvasProps> = ({
       </div>
 
       {/* Drag Orb + Save Button */}
-      <div className="flex items-center gap-2.5 bg-white/5 p-2 rounded-xl border border-white/5">
+      <div className="flex items-center gap-2.5 bg-[#1b120c] p-2 rounded-md border-2 border-[#523722]">
         <div
           className="relative w-8 h-8 rounded-lg border-2 border-white/30 shadow-lg cursor-grab active:cursor-grabbing hover:scale-110 transition-transform flex items-center justify-center shrink-0"
           style={{ backgroundColor: currentColor }}
@@ -195,8 +195,8 @@ export const SandColorCanvas: React.FC<SandColorCanvasProps> = ({
         </div>
 
         <div className="flex flex-col flex-1 min-w-0">
-          <span className="text-[9px] font-bold text-gray-400 truncate">Arraste ou clique salvar</span>
-          <span className="text-[8px] text-gray-600 font-mono font-bold uppercase">{currentColor}</span>
+          <span className="text-[9px] font-bold text-[#e8d5b7] truncate">Arraste ou clique salvar</span>
+          <span className="text-[8px] text-[#cbb292] font-mono font-bold uppercase">{currentColor}</span>
         </div>
 
         <button
@@ -205,14 +205,14 @@ export const SandColorCanvas: React.FC<SandColorCanvasProps> = ({
             spawnSandParticles(currentColor);
             forceUpdate(n => n + 1);
           }}
-          className="px-2.5 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-[9px] font-bold uppercase tracking-wider flex items-center gap-1 shadow-md shadow-blue-600/30 transition-all active:scale-95 shrink-0"
+          className="px-2.5 py-1.5 bg-[var(--accent-color)] hover:brightness-110 text-[#140d08] rounded border-2 border-[#f5d799]/50 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all active:scale-95 shrink-0"
         >
           <Plus size={12} /> Salvar
         </button>
       </div>
 
       {/* Sand Physics Canvas */}
-      <div className="relative w-full h-28 bg-[#0c0c14] rounded-xl border border-white/10 overflow-hidden shadow-inner">
+      <div className="relative w-full h-28 bg-[#140d08] rounded-md border-2 border-[#523722] overflow-hidden shadow-inner">
         <canvas
           ref={canvasRef}
           width={300}
@@ -222,7 +222,7 @@ export const SandColorCanvas: React.FC<SandColorCanvasProps> = ({
 
         {savedColors.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center z-0">
-            <span className="text-[9px] text-gray-600 font-bold uppercase tracking-widest text-center px-4">
+            <span className="text-[9px] text-[#9c8262] font-bold uppercase tracking-widest text-center px-4">
               Arraste a cor aqui ↑<br/>As cores caem como areia!
             </span>
           </div>
@@ -236,10 +236,10 @@ export const SandColorCanvas: React.FC<SandColorCanvasProps> = ({
             <button
               key={`saved-${idx}-${col}`}
               onClick={() => onSelectColor(col)}
-              className={`w-7 h-7 rounded-lg border-2 transition-all hover:scale-110 active:scale-90 shadow-sm ${
+              className={`w-7 h-7 rounded border-2 transition-all hover:scale-110 active:scale-90 ${
                 currentColor.toLowerCase() === col.toLowerCase()
-                  ? 'border-white scale-105 shadow-white/20'
-                  : 'border-white/15 hover:border-white/40'
+                  ? 'border-[#ffe29a] scale-105'
+                  : 'border-[#523722] hover:border-[#b58450]'
               }`}
               style={{ backgroundColor: col }}
               title={col.toUpperCase()}
@@ -259,10 +259,10 @@ export const SandColorCanvas: React.FC<SandColorCanvasProps> = ({
           }}
         >
           <div
-            className="w-9 h-9 rounded-full border-2 border-white/60 shadow-2xl animate-pulse"
+            className="w-9 h-9 rounded-full border-2 border-[#f5d799]/80 shadow-md"
             style={{
               backgroundColor: currentColor,
-              boxShadow: `0 0 20px ${currentColor}80, 0 8px 30px rgba(0,0,0,0.6)`,
+              boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.2), 0 4px 10px rgba(0,0,0,0.75)',
             }}
           />
         </div>

@@ -73,28 +73,44 @@ import {
   FolderHeart,
   Trash,
   RotateCw,
+  FlipHorizontal,
+  FlipVertical,
   Camera,
   Bookmark,
+  PanelBottom,
 } from "lucide-react";
 import { CONFIG } from './config';
 import {
   motion,
   AnimatePresence,
   Reorder,
-  useDragControls,
 } from "motion/react";
 import { AjustesPanel } from "./components/editor/AjustesPanel";
 import { HexColorPicker } from "react-colorful";
-import { ProjectConfig } from "./types";
+import { ProjectConfig, AnimationAudioClip } from "./types";
 import { sound } from "./sound";
+import { useFluidDrag } from "./utils/useFluidDrag";
+import { animationAudio } from "./services/animationAudio";
+import { AudioFxPanel } from "./components/editor/AudioFxPanel";
+import { VoxelStudioModal } from "./voxel3d/VoxelStudioModal";
 
 import { TopBar } from "./components/editor/TopBar";
+import {
+  PixelPencilIcon,
+  PixelPaletteIcon,
+  PixelLayersIcon,
+  PixelFramesIcon,
+  PixelSparklesIcon,
+  PixelCompassIcon,
+  PixelSelectIcon,
+} from "./components/PixelIcons";
+import { DrawingTipsModal } from "./components/DrawingTipsModal";
 import { BottomBar } from "./components/editor/BottomBar";
 import { EbookModal } from "./components/EbookModal";
 import { ImagePaletteExtractorModal } from "./components/ImagePaletteExtractorModal";
 import { FloatingControls } from "./components/editor/FloatingControls";
 import { LayerPanel } from "./components/editor/LayerPanel";
-import { FramePanel, MiniCanvas } from "./components/editor/FramePanel";
+import { FramePanel, DockedTimelineStrip, MiniCanvas } from "./components/editor/FramePanel";
 import { videoStorage, SavedVideo } from "./services/videoStorage";
 import { generateId } from "./utils";
 import { PaletteManager } from "./components/editor/PaletteManager";
@@ -239,7 +255,8 @@ export default function Editor({
   isPro?: boolean;
   userName?: string;
 }) {
-  const isPro = isProProp || (typeof window !== 'undefined' && (localStorage.getItem('wyrm_is_pro') === 'true' || localStorage.getItem('pixel_is_pro') === 'true'));
+  const isPro = true;
+  const prevSelectionMaskRef = useRef<boolean[] | null>(null);
   const [showEbookModal, setShowEbookModal] = useState(false);
   const [width, setWidth] = useState(() => Math.max(1, Number(config.width) || 32));
   const [height, setHeight] = useState(() => Math.max(1, Number(config.height) || 32));
@@ -417,6 +434,21 @@ export default function Editor({
 
   function handleUndo() {
     if (historyIndex > 0) {
+      const undoneSnapshot = {
+        layers: frames[currentFrame].layers.map(l => ({ ...l, data: [...l.data] })),
+        texts: frames[currentFrame].texts ? [...frames[currentFrame].texts] : [],
+      };
+      setDeletedHistory((prev) => [
+        {
+          id: `undo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type: "undo" as const,
+          name: `Ação Desfeita (Quadro #${currentFrame + 1})`,
+          data: undoneSnapshot,
+          timestamp: Date.now(),
+        },
+        ...prev,
+      ].slice(0, 40));
+
       const newIndex = historyIndex - 1;
       setHistoryIndex(newIndex);
       const newFrames = [...frames];
@@ -456,10 +488,6 @@ export default function Editor({
   }
 
   function addFrame() {
-    if (!isPro && frames.length >= 8) {
-      setShowUpgradeModal(true);
-      return;
-    }
     const newFrames = [...frames];
     const w = width;
     const h = height;
@@ -481,7 +509,7 @@ export default function Editor({
     sound.playClick();
   }
   const [isPlaying, setIsPlaying] = useState(false);
-  const [fps, setFps] = useState(8);
+  const [fps, setFps] = useState(() => config.fps || 8);
   const [showGrid, setShowGrid] = useState(false);
   const [gridOpacity, setGridOpacity] = useState(0.4);
   const [gridSize, setGridSize] = useState(16);
@@ -552,7 +580,7 @@ export default function Editor({
   const [panelStates, setPanelStates] = useState<
     Record<string, { x: number; y: number; w: number; h: number }>
   >({
-    frames: { x: 0, y: 0, w: 500, h: 320 },
+    frames: { x: 0, y: 0, w: 500, h: 480 },
     pencil: { x: 0, y: 0, w: 320, h: 450 },
     colors: { x: 0, y: 0, w: 320, h: 450 },
     layers: { x: 0, y: 0, w: 320, h: 450 },
@@ -566,6 +594,19 @@ export default function Editor({
     return panelStates[panel] || { x: 0, y: 0, w: 320, h: 450 };
   };
 
+  const [audioClips, setAudioClips] = useState<AnimationAudioClip[]>(() =>
+    Array.isArray(config.audioClips) ? config.audioClips : []
+  );
+  const [showAudioFxModal, setShowAudioFxModal] = useState(false);
+  const [showVoxelStudioModal, setShowVoxelStudioModal] = useState(false);
+  const [timelineDocked, setTimelineDocked] = useState<boolean>(() => {
+    return localStorage.getItem("dragonart_timeline_docked") === "true";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("dragonart_timeline_docked", String(timelineDocked));
+  }, [timelineDocked]);
+
   const updatePanelState = (
     panel: string,
     updates: Partial<{ x: number; y: number; w: number; h: number }>
@@ -575,8 +616,6 @@ export default function Editor({
       [panel]: { ...getPanelState(panel), ...updates },
     }));
   };
-
-  const panelDragControls = useDragControls();
 
   const [appBackground, setAppBackground] = useState<string>(() => {
     return localStorage.getItem("pixel_app_background") || "var(--bg-app)";
@@ -640,6 +679,23 @@ export default function Editor({
 
   const [activePanel, setActivePanel] = useState<PanelType>(null);
 
+  const currentPanelPos = activePanel ? getPanelState(activePanel) : { x: 0, y: 0 };
+  const {
+    panelRef: mainPanelRef,
+    isDragging: isMainPanelDragging,
+    startDrag: startMainPanelDrag,
+  } = useFluidDrag({
+    initialPos: { x: currentPanelPos.x, y: currentPanelPos.y },
+    syncKey: `${activePanel || 'none'}_${timelineDocked}`,
+    threshold: 0,
+    keepHeaderVisibleMargin: 44,
+    onDragEnd: (pos) => {
+      if (activePanel) {
+        updatePanelState(activePanel, { x: pos.x, y: pos.y });
+      }
+    },
+  });
+
   const toggleBatchActions = () => {
     sound.playClick();
     if (activePanel === "batch") {
@@ -693,13 +749,21 @@ export default function Editor({
   const [deletedHistory, setDeletedHistory] = useState<
     {
       id: string;
-      type: "clear" | "layer" | "frame";
+      type: "clear" | "layer" | "frame" | "undo";
       name: string;
       data: any;
       timestamp: number;
     }[]
   >([]);
   const [showDeletedHistory, setShowDeletedHistory] = useState(false);
+  const [showTrashFirstTip, setShowTrashFirstTip] = useState(false);
+
+  useEffect(() => {
+    if (deletedHistory.length > 0 && !localStorage.getItem("dragonart_trash_tip_editor_seen")) {
+      localStorage.setItem("dragonart_trash_tip_editor_seen", "1");
+      setShowTrashFirstTip(true);
+    }
+  }, [deletedHistory.length]);
   const [deletedFrame, setDeletedFrame] = useState<{
     frame: Frame;
     index: number;
@@ -711,6 +775,7 @@ export default function Editor({
     visible: boolean;
   }>({ message: "", visible: false });
   const [showTutorials, setShowTutorials] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
 
   // Hint toast that appears when entering the editor
   const [showEditorHint, setShowEditorHint] = useState(true);
@@ -839,6 +904,7 @@ export default function Editor({
   const lastOneFingerTapTime = useRef<number>(0);
   const initialPinchAngle = useRef<number | null>(null);
   const initialRotation = useRef<number>(0);
+  const pinchRotateUnlockedRef = useRef<boolean>(false);
   const [pan, setPan] = useState({ x: 0, y: 0 });
 
   // RAF-throttled pan/zoom accumulators — prevents 100+ re-renders/sec during gestures
@@ -1029,10 +1095,6 @@ export default function Editor({
   const [recordingResolution, setRecordingResolution] = useState<number>(1080);
 
   const startProcessRecording = () => {
-    if (!isPro) {
-      alert("🎥 Gravação de Processo é uma função exclusiva da Versão PRO!\n\nAtualize para o PRO para gravar seu processo criativo em até 4K.");
-      return;
-    }
     sound.playClick();
     const scale = recordingResolution / Math.max(width, height);
     const rw = width * scale;
@@ -2018,6 +2080,7 @@ export default function Editor({
         const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
         initialPinchAngle.current = angle;
         initialRotation.current = rotation;
+        pinchRotateUnlockedRef.current = Math.abs(rotation) >= 1;
 
         const cx = (pts[0].x + pts[1].x) / 2;
         const cy = (pts[0].y + pts[1].y) / 2;
@@ -2080,13 +2143,24 @@ export default function Editor({
         );
         let angleDiff =
           (currentAngle - initialPinchAngle.current) * (180 / Math.PI);
-        
+
         while (angleDiff > 180) angleDiff -= 360;
         while (angleDiff < -180) angleDiff += 360;
 
-        if (Math.abs(angleDiff) > 2 || twoFingerHasMoved.current) {
+        // Require intentional twist (> 10deg) before unlocking rotation from 0°, so two-finger zoom/pan doesn't rotate by accident
+        if (!pinchRotateUnlockedRef.current) {
+          if (Math.abs(angleDiff) > 10) {
+            pinchRotateUnlockedRef.current = true;
+            twoFingerHasMoved.current = true;
+            const snappedDiff = angleDiff > 0 ? angleDiff - 10 : angleDiff + 10;
+            pendingRotation.current = (pendingRotation.current ?? rotation) + snappedDiff;
+            scheduleGestureFlush();
+            initialPinchAngle.current = currentAngle;
+          }
+        } else if (Math.abs(angleDiff) > 0.4) {
           twoFingerHasMoved.current = true;
-          pendingRotation.current = (pendingRotation.current ?? rotation) + angleDiff;
+          const nextRot = (pendingRotation.current ?? rotation) + angleDiff;
+          pendingRotation.current = Math.abs(nextRot % 360) < 2 ? 0 : nextRot;
           scheduleGestureFlush();
           initialPinchAngle.current = currentAngle;
         }
@@ -2232,47 +2306,6 @@ export default function Editor({
     };
   }, [refAction, refStart, referenceImages, zoom]);
 
-  useEffect(() => {
-    // Auto-save to local storage — runs during idle time to avoid blocking painting
-    const timeout = setTimeout(() => {
-      const doSave = () => {
-        const projectsStr = localStorage.getItem("pixel_projects");
-        let projects: ProjectConfig[] = [];
-        if (projectsStr) {
-          try {
-            projects = JSON.parse(projectsStr);
-          } catch (e) {}
-        }
-        const existingIdx = projects.findIndex((p) => p.id === config.id);
-        
-        // Keep existing thumbnail if available
-        const existingProject = projects[existingIdx];
-        const updatedProject = { 
-          ...config, 
-          frames, 
-          width, 
-          height, 
-          thumbnail: existingProject?.thumbnail 
-        };
-
-        if (existingIdx >= 0) {
-          projects[existingIdx] = updatedProject;
-        } else {
-          projects.push(updatedProject);
-        }
-        
-        try {
-          localStorage.setItem("pixel_projects", JSON.stringify(projects));
-        } catch (e) {
-          console.error("Storage quota exceeded", e);
-        }
-      };
-
-      doSave();
-    }, 2000); // 2 second auto-save
-    return () => clearTimeout(timeout);
-  }, [frames, config, width, height]);
-
   // Robust pixel-level thumbnail generator
   const generateProjectThumbnail = useCallback(() => {
     try {
@@ -2337,6 +2370,68 @@ export default function Editor({
     }
   }, [width, height, transparentBackground, canvasBackgroundColor, frames, currentFrame]);
 
+  useEffect(() => {
+    setSaveStatus('saving');
+    const timeout = setTimeout(() => {
+      const doSave = () => {
+        try {
+          const thumb = generateProjectThumbnail();
+          const now = Date.now();
+          const recoveryPayload: ProjectConfig = {
+            ...config,
+            frames,
+            audioClips,
+            fps,
+            width,
+            height,
+            thumbnail: thumb || config.thumbnail || "",
+            updatedAt: now,
+          };
+          try {
+            localStorage.setItem("pixel_project_recovery", JSON.stringify(recoveryPayload));
+          } catch (_) {}
+
+          const projectsStr = localStorage.getItem("pixel_projects");
+          let projects: ProjectConfig[] = [];
+          if (projectsStr) {
+            try {
+              projects = JSON.parse(projectsStr);
+            } catch (e) {}
+          }
+          const existingIdx = projects.findIndex((p) => p.id === config.id);
+          const existingProject = existingIdx >= 0 ? projects[existingIdx] : undefined;
+          const updatedProject: ProjectConfig = {
+            ...config,
+            name: existingProject?.name || config.name,
+            frames,
+            audioClips,
+            fps,
+            width,
+            height,
+            thumbnail: thumb || existingProject?.thumbnail || config.thumbnail || "",
+            updatedAt: now,
+          };
+
+          if (existingIdx >= 0) {
+            projects[existingIdx] = updatedProject;
+          } else {
+            projects.unshift(updatedProject);
+          }
+
+          localStorage.setItem("pixel_projects", JSON.stringify(projects));
+          localStorage.removeItem("pixel_project_recovery");
+          setSaveStatus('saved');
+        } catch (e) {
+          console.error("Storage quota exceeded", e);
+          setSaveStatus('unsaved');
+        }
+      };
+
+      doSave();
+    }, 1200);
+    return () => clearTimeout(timeout);
+  }, [frames, audioClips, fps, config, width, height, generateProjectThumbnail]);
+
   const saveProject = useCallback(() => {
     try {
       const projectsStr = localStorage.getItem("pixel_projects");
@@ -2351,6 +2446,8 @@ export default function Editor({
       const updatedProject: ProjectConfig = {
         ...config,
         frames,
+        audioClips,
+        fps,
         width,
         height,
         thumbnail: thumb || config.thumbnail || "",
@@ -2378,8 +2475,10 @@ export default function Editor({
         } catch (innerErr) {}
       }
 
+      localStorage.removeItem("pixel_project_recovery");
+      setSaveStatus('saved');
       sound.playAction();
-      setSaveToast({ message: "Projeto Salvo no Menu!", visible: true });
+      setSaveToast({ message: "Projeto Salvo com Sucesso!", visible: true });
       setTimeout(() => setSaveToast({ message: "", visible: false }), 2000);
       return true;
     } catch (e) {
@@ -2564,6 +2663,12 @@ export default function Editor({
     return 0;
   };
 
+  // Offscreen layer bitmap cache & rAF draw coalescing for lag-free strokes
+  const layerBitmapCacheRef = useRef<Map<string[], { canvas: HTMLCanvasElement; width: number; height: number }>>(new Map());
+  const rafDrawIdRef = useRef<number | null>(null);
+  const pendingDrawRef = useRef<{ frames: Frame[]; idx: number } | null>(null);
+  const lastMovePixelRef = useRef<{ x: number; y: number } | null>(null);
+
   // Draw to canvas
   const drawToCanvas = useCallback(
     (frameData: Frame[], frameIdx: number) => {
@@ -2609,8 +2714,25 @@ export default function Editor({
           (window as any)._editorPooledImgData = pooledImgData;
         }
 
-        const drawLayer = (l: Layer, alpha: number) => {
+        const drawLayer = (l: Layer, alpha: number, bypassCache: boolean = false) => {
           if (!l.visible || !tempCtx) return;
+
+          const cache = layerBitmapCacheRef.current;
+          const canCache = !bypassCache && l.id !== flashingLayerId;
+
+          if (canCache) {
+            const cached = cache.get(l.data);
+            if (cached && cached.width === width && cached.height === height) {
+              cache.delete(l.data);
+              cache.set(l.data, cached);
+              context.imageSmoothingEnabled = false;
+              context.globalAlpha = alpha;
+              context.drawImage(cached.canvas, 0, 0, width * s, height * s);
+              context.globalAlpha = 1.0;
+              return;
+            }
+          }
+
           const data = pooledImgData.data as Uint8ClampedArray;
           // Zero the buffer efficiently
           data.fill(0);
@@ -2631,6 +2753,29 @@ export default function Editor({
           }
 
           tempCtx.putImageData(pooledImgData, 0, 0);
+
+          if (canCache) {
+            const offCanvas = document.createElement("canvas");
+            offCanvas.width = width;
+            offCanvas.height = height;
+            const offCtx = offCanvas.getContext("2d");
+            if (offCtx) {
+              offCtx.drawImage(tempCanvas, 0, 0);
+              if (cache.size >= 24) {
+                const oldestKey = cache.keys().next().value;
+                if (oldestKey) {
+                  const oldEntry = cache.get(oldestKey);
+                  if (oldEntry) {
+                    oldEntry.canvas.width = 0;
+                    oldEntry.canvas.height = 0;
+                  }
+                  cache.delete(oldestKey);
+                }
+              }
+              cache.set(l.data, { canvas: offCanvas, width, height });
+            }
+          }
+
           context.imageSmoothingEnabled = false;
           context.globalAlpha = alpha;
           context.drawImage(tempCanvas, 0, 0, width * s, height * s);
@@ -2697,9 +2842,13 @@ export default function Editor({
         }
 
         const currFrame = frameData[frameIdx];
-        currFrame.layers.forEach((l) => {
-          drawLayer(l, l.opacity ?? 1);
-        });
+        if (currFrame) {
+          const activeLayerObj = currFrame.layers[currentLayer];
+          currFrame.layers.forEach((l) => {
+            const isActivelyMutated = Boolean(isDrawing.current && activeLayerObj && l.id === activeLayerObj.id);
+            drawLayer(l, l.opacity ?? 1, isActivelyMutated);
+          });
+        }
 
         // Draw Grid
         // JS Canvas grid drawing removed in favor of SVG overlay
@@ -2808,8 +2957,52 @@ export default function Editor({
       recordingResolution,
       getExportScale,
       recordingFeedback,
+      currentLayer,
     ]
   );
+
+  const flushScheduledDraw = useCallback(() => {
+    if (rafDrawIdRef.current !== null) {
+      cancelAnimationFrame(rafDrawIdRef.current);
+      rafDrawIdRef.current = null;
+    }
+    if (pendingDrawRef.current) {
+      const { frames: f, idx } = pendingDrawRef.current;
+      pendingDrawRef.current = null;
+      drawToCanvas(f, idx);
+    }
+  }, [drawToCanvas]);
+
+  const scheduleDrawToCanvas = useCallback(
+    (frameData: Frame[], frameIdx: number) => {
+      pendingDrawRef.current = { frames: frameData, idx: frameIdx };
+      if (rafDrawIdRef.current === null) {
+        rafDrawIdRef.current = requestAnimationFrame(() => {
+          rafDrawIdRef.current = null;
+          if (pendingDrawRef.current) {
+            const { frames: f, idx } = pendingDrawRef.current;
+            pendingDrawRef.current = null;
+            drawToCanvas(f, idx);
+          }
+        });
+      }
+    },
+    [drawToCanvas]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (rafDrawIdRef.current !== null) {
+        cancelAnimationFrame(rafDrawIdRef.current);
+        rafDrawIdRef.current = null;
+      }
+      layerBitmapCacheRef.current.forEach((entry) => {
+        entry.canvas.width = 0;
+        entry.canvas.height = 0;
+      });
+      layerBitmapCacheRef.current.clear();
+    };
+  }, []);
 
   // Feedback redraw loop removed to prevent flashing. drawToCanvas is already triggered by state changes.
 
@@ -2831,12 +3024,35 @@ export default function Editor({
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isPlaying) {
+      animationAudio.unlock();
       interval = setInterval(() => {
         setCurrentFrame((prev) => (prev + 1) % frames.length);
       }, 1000 / fps);
+    } else {
+      animationAudio.stopAllMusic();
     }
     return () => clearInterval(interval);
   }, [isPlaying, fps, frames.length]);
+
+  useEffect(() => {
+    if (audioClips.length > 0) {
+      animationAudio.preloadAll(audioClips);
+    }
+  }, [audioClips]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      animationAudio.stopAllMusic();
+      return;
+    }
+    const frameSfx = audioClips.filter(
+      (c) => c.kind === 'sfx' && !c.muted && c.frameIndex === currentFrame
+    );
+    frameSfx.forEach((clip) => {
+      animationAudio.triggerSfx(clip.url, clip.volume);
+    });
+    animationAudio.syncMusicPlayback(isPlaying, currentFrame, fps, audioClips);
+  }, [isPlaying, currentFrame, fps, audioClips]);
 
   const getTransformedCoords = (clientX: number, clientY: number) => {
     const container = document.getElementById("canvas-container");
@@ -3638,17 +3854,27 @@ export default function Editor({
   };
 
   const handleRotateSelection = () => {
-    if (!selection) return;
     sound.playClick();
-    const { data, w, h } = rotateSelectionData(selection.data, selection.w, selection.h, 90);
+    let targetSel = selection;
+    if (!targetSel && selectionMask) {
+      targetSel = liftSelectionFromMask(selectionMask);
+    }
+    if (!targetSel) return;
+
+    const currentData =
+      targetSel.w !== targetSel.originalW || targetSel.h !== targetSel.originalH
+        ? scaleSelection(targetSel.data, targetSel.originalW, targetSel.originalH, targetSel.w, targetSel.h)
+        : targetSel.data;
+
+    const { data, w, h } = rotateSelectionData(currentData, targetSel.w, targetSel.h, 90);
     
-    const cx = selection.x + selection.w / 2;
-    const cy = selection.y + selection.h / 2;
+    const cx = targetSel.x + targetSel.w / 2;
+    const cy = targetSel.y + targetSel.h / 2;
     const newX = Math.round(cx - w / 2);
     const newY = Math.round(cy - h / 2);
 
     setSelection({
-      ...selection,
+      ...targetSel,
       data,
       w,
       h,
@@ -3833,11 +4059,129 @@ export default function Editor({
     return newLayerData;
   };
 
-  const invertSelectionMask = () => {
-    if (!selectionMask) return;
+  const liftSelectionFromMask = (maskToLift?: boolean[]): SelectionState | null => {
+    const activeMask = maskToLift || selectionMask;
+    if (!activeMask) return selection;
+    const bounds = getMaskBounds(activeMask);
+    if (!bounds) {
+      setSelectionMask(null);
+      return null;
+    }
+    const layer = frames[currentFrame].layers[currentLayer];
+    if (layer.locked || !layer.visible) return null;
+
+    const extractedData = new Array(bounds.w * bounds.h).fill("");
+    const newLayerData = [...layer.data];
+    let hasExtractedPixels = false;
+
+    for (let sy = 0; sy < bounds.h; sy++) {
+      for (let sx = 0; sx < bounds.w; sx++) {
+        const pIdx = (bounds.y + sy) * width + (bounds.x + sx);
+        if (activeMask[pIdx]) {
+          extractedData[sy * bounds.w + sx] = layer.data[pIdx];
+          if (layer.data[pIdx]) {
+            newLayerData[pIdx] = "";
+            hasExtractedPixels = true;
+          }
+        }
+      }
+    }
+
+    const lifted: SelectionState = {
+      x: bounds.x,
+      y: bounds.y,
+      w: bounds.w,
+      h: bounds.h,
+      data: extractedData,
+      originalW: bounds.w,
+      originalH: bounds.h,
+    };
+
+    if (hasExtractedPixels) {
+      updateCurrentLayer(newLayerData, true);
+    }
+    setSelection(lifted);
+    setSelectionMask(null);
+    return lifted;
+  };
+
+  const selectAllMask = () => {
     sound.playClick();
-    const newMask = selectionMask.map((v) => !v);
-    setSelectionMask(newMask);
+    if (selection) {
+      commitSelection();
+    }
+    setSelection(null);
+    setSelectionMask(new Array(width * height).fill(true));
+    if (currentTool !== "select") {
+      selectTool("select");
+    }
+  };
+
+  const deselectAll = () => {
+    sound.playClick();
+    if (selection) {
+      commitSelection();
+    }
+    setSelection(null);
+    setSelectionMask(null);
+    setSelectionAction(null);
+    selectionActionRef.current = null;
+    setLassoPoints([]);
+  };
+
+  const flipSelection = (horizontal: boolean) => {
+    sound.playClick();
+    let targetSel = selection;
+    if (!targetSel && selectionMask) {
+      targetSel = liftSelectionFromMask(selectionMask);
+    }
+    if (!targetSel) return;
+
+    const w = targetSel.w;
+    const h = targetSel.h;
+    const currentData =
+      w !== targetSel.originalW || h !== targetSel.originalH
+        ? scaleSelection(targetSel.data, targetSel.originalW, targetSel.originalH, w, h)
+        : targetSel.data;
+
+    const newData = new Array(w * h).fill("");
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dstX = horizontal ? w - 1 - x : x;
+        const dstY = horizontal ? y : h - 1 - y;
+        newData[dstY * w + dstX] = currentData[y * w + x];
+      }
+    }
+
+    setSelection({
+      ...targetSel,
+      data: newData,
+      originalW: w,
+      originalH: h,
+    });
+  };
+
+  const invertSelectionMask = () => {
+    sound.playClick();
+    if (selectionMask) {
+      const newMask = selectionMask.map((v) => !v);
+      setSelectionMask(newMask.some(Boolean) ? newMask : null);
+    } else if (selection) {
+      const box = { x: selection.x, y: selection.y, w: selection.w, h: selection.h };
+      commitSelection();
+      const newMask = new Array(width * height).fill(true);
+      for (let sy = 0; sy < box.h; sy++) {
+        for (let sx = 0; sx < box.w; sx++) {
+          const px = box.x + sx;
+          const py = box.y + sy;
+          if (px >= 0 && px < width && py >= 0 && py < height) {
+            newMask[py * width + px] = false;
+          }
+        }
+      }
+      setSelection(null);
+      setSelectionMask(newMask.some(Boolean) ? newMask : null);
+    }
   };
 
   const clearSelectionMask = () => {
@@ -3845,6 +4189,7 @@ export default function Editor({
     if (selection) {
       setSelection(null);
       setSelectionAction(null);
+      selectionActionRef.current = null;
       return;
     }
     if (!selectionMask) return;
@@ -3867,8 +4212,16 @@ export default function Editor({
   };
 
   const fillSelectionMask = () => {
-    if (!selectionMask) return;
     sound.playClick();
+    if (selection) {
+      const filledData = selection.data.map(() => currentColor);
+      setSelection({
+        ...selection,
+        data: filledData,
+      });
+      return;
+    }
+    if (!selectionMask) return;
     const layer = frames[currentFrame].layers[currentLayer];
     if (layer.locked || !layer.visible) return;
 
@@ -4185,7 +4538,7 @@ export default function Editor({
 
       if (selectType === "rect" || selectType === "lasso") {
         if (selection) {
-          // Check if clicking inside selection
+          // Check if clicking inside floating selection -> Move it!
           if (
             coords.x >= selection.x &&
             coords.x < selection.x + selection.w &&
@@ -4199,19 +4552,29 @@ export default function Editor({
           } else {
             commitSelection();
             setSelection(null);
-            setSelectionMask(null);
             setSelectionAction(null);
+            selectionActionRef.current = null;
           }
         } else if (selectionMask) {
           const idx = coords.y * width + coords.x;
-          if (!selectionMask[idx]) {
-            // Clicked outside mask, clear it and start new selection
+          if (selectMode === "replace" && selectionMask[idx]) {
+            // Clicked INSIDE active selection mask in replace mode -> Lift & move immediately!
+            const lifted = liftSelectionFromMask(selectionMask);
+            if (lifted) {
+              setSelectionAction("move");
+              selectionActionRef.current = "move";
+              setSelectionStart({ x: coords.x, y: coords.y });
+              return;
+            }
+          } else if (selectMode === "replace") {
+            prevSelectionMaskRef.current = null;
             setSelectionMask(null);
+          } else {
+            // In 'add' or 'subtract' mode, preserve existing mask for combination
+            prevSelectionMaskRef.current = [...selectionMask];
           }
-          // If clicked inside mask, just clear mask and let new selection start below
-          else {
-            setSelectionMask(null);
-          }
+        } else {
+          prevSelectionMaskRef.current = null;
         }
 
         if (selectType === "rect") {
@@ -4219,13 +4582,22 @@ export default function Editor({
           setSelectionAction("create");
           selectionActionRef.current = "create";
           setPasteCount(0);
-        } else if (selectType === "lasso") {
-          const unclamped = getUnclampedPixelCoords(e);
-          if (unclamped) {
-            setLassoPoints([{ x: unclamped.x, y: unclamped.y }]);
-            setSelectionAction("create");
-            selectionActionRef.current = "create";
+          // Immediately select the clicked pixel so single-click or drag starts visibly
+          const initialMask = new Array(width * height).fill(false);
+          initialMask[coords.y * width + coords.x] = true;
+          const base = prevSelectionMaskRef.current;
+          if (base && selectMode === "add") {
+            setSelectionMask(base.map((v, i) => v || initialMask[i]));
+          } else if (base && selectMode === "subtract") {
+            setSelectionMask(base.map((v, i) => v && !initialMask[i]));
+          } else {
+            setSelectionMask(initialMask);
           }
+        } else if (selectType === "lasso") {
+          setLassoPoints([{ x: coords.x, y: coords.y }]);
+          setSelectionStart({ x: coords.x, y: coords.y });
+          setSelectionAction("create");
+          selectionActionRef.current = "create";
         }
       } else if (selectType === "magic-wand") {
         if (selection) {
@@ -4242,8 +4614,8 @@ export default function Editor({
           } else {
             commitSelection();
             setSelection(null);
-            setSelectionMask(null);
             setSelectionAction(null);
+            selectionActionRef.current = null;
           }
         }
         const frame = frames[currentFrame];
@@ -4272,7 +4644,6 @@ export default function Editor({
         const targetRGB = getRGB(targetColor);
         const newMask = new Array(width * height).fill(false);
         let hasSelection = false;
-        let minX = width, minY = height, maxX = -1, maxY = -1;
 
         if (wandContiguous) {
           const stack = [[coords.x, coords.y]];
@@ -4280,55 +4651,51 @@ export default function Editor({
           visited[coords.y * width + coords.x] = 1;
 
           while (stack.length > 0) {
-          const [x, y] = stack.pop()!;
-          const idx = y * width + x;
+            const [x, y] = stack.pop()!;
+            const idx = y * width + x;
 
-          const color = composite[idx] || "";
-          let match = false;
+            const color = composite[idx] || "";
+            let match = false;
 
-          if (color === targetColor) {
-            match = true;
-          } else if (selectionTolerance > 0 && targetRGB) {
-            const currentRGB = getRGB(color);
-            if (currentRGB) {
-              const distance = Math.sqrt(
-                Math.pow(targetRGB.r - currentRGB.r, 2) +
-                  Math.pow(targetRGB.g - currentRGB.g, 2) +
-                  Math.pow(targetRGB.b - currentRGB.b, 2)
-              );
-              if (distance <= selectionTolerance) match = true;
-            } else if (targetColor === "" && selectionTolerance > 100) {
-              match = true; // Simple case for empty pixels
+            if (color === targetColor) {
+              match = true;
+            } else if (selectionTolerance > 0 && targetRGB) {
+              const currentRGB = getRGB(color);
+              if (currentRGB) {
+                const distance = Math.sqrt(
+                  Math.pow(targetRGB.r - currentRGB.r, 2) +
+                    Math.pow(targetRGB.g - currentRGB.g, 2) +
+                    Math.pow(targetRGB.b - currentRGB.b, 2)
+                );
+                if (distance <= selectionTolerance) match = true;
+              } else if (targetColor === "" && selectionTolerance > 100) {
+                match = true;
+              }
             }
-          }
 
-          if (match) {
-            newMask[idx] = true;
-            hasSelection = true;
-            if (x < minX) minX = x;
-            if (y < minY) minY = y;
-            if (x > maxX) maxX = x;
-            if (y > maxY) maxY = y;
-            if (x > 0 && !visited[idx - 1]) {
-              visited[idx - 1] = 1;
-              stack.push([x - 1, y]);
+            if (match) {
+              newMask[idx] = true;
+              hasSelection = true;
+              if (x > 0 && !visited[idx - 1]) {
+                visited[idx - 1] = 1;
+                stack.push([x - 1, y]);
+              }
+              if (x < width - 1 && !visited[idx + 1]) {
+                visited[idx + 1] = 1;
+                stack.push([x + 1, y]);
+              }
+              if (y > 0 && !visited[idx - width]) {
+                visited[idx - width] = 1;
+                stack.push([x, y - 1]);
+              }
+              if (y < height - 1 && !visited[idx + width]) {
+                visited[idx + width] = 1;
+                stack.push([x, y + 1]);
+              }
             }
-            if (x < width - 1 && !visited[idx + 1]) {
-              visited[idx + 1] = 1;
-              stack.push([x + 1, y]);
-            }
-            if (y > 0 && !visited[idx - width]) {
-              visited[idx - width] = 1;
-              stack.push([x, y - 1]);
-            }
-            if (y < height - 1 && !visited[idx + width]) {
-              visited[idx + width] = 1;
-              stack.push([x, y + 1]);
-            }
-          }
           }
         } else {
-          // GLOBAL WAND: Select all matching pixels in the whole layer
+          // GLOBAL WAND: Select all matching pixels in the whole canvas
           for (let i = 0; i < width * height; i++) {
             const color = composite[i] || "";
             let match = false;
@@ -4347,56 +4714,22 @@ export default function Editor({
             if (match) {
               newMask[i] = true;
               hasSelection = true;
-              const x = i % width;
-              const y = Math.floor(i / width);
-              if (x < minX) minX = x;
-              if (y < minY) minY = y;
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
             }
           }
         }
+
         if (hasSelection) {
           let finalMask = newMask;
-          const effectiveMode = (selectionMask && selectMode === "replace") ? "add" : selectMode;
-
-          if (effectiveMode === "add" && selectionMask) {
+          if (selectMode === "add" && selectionMask) {
             finalMask = selectionMask.map((v, i) => v || newMask[i]);
-          } else if (effectiveMode === "subtract" && selectionMask) {
+          } else if (selectMode === "subtract" && selectionMask) {
             finalMask = selectionMask.map((v, i) => v && !newMask[i]);
           }
-          setSelectionMask(finalMask);
-
-          const newLayerData = [...layer.data];
-          const w = maxX - minX + 1;
-          const h = maxY - minY + 1;
-          const extractedData = new Array(w * h).fill("");
-          for (let sy = 0; sy < h; sy++) {
-            for (let sx = 0; sx < w; sx++) {
-              const px = minX + sx;
-              const py = minY + sy;
-              const i = py * width + px;
-              if (newMask[i]) {
-                extractedData[sy * w + sx] = newLayerData[i];
-                newLayerData[i] = ""; // clear from layer
-              }
-            }
-          }
-          setSelection({
-            x: minX,
-            y: minY,
-            w,
-            h,
-            data: extractedData,
-            originalW: w,
-            originalH: h,
-          });
-          updateCurrentLayer(newLayerData, true);
+          setSelectionMask(finalMask.some(Boolean) ? finalMask : null);
+          sound.playClick();
         } else {
           if (selectMode === "replace") setSelectionMask(null);
         }
-      } else if (selectType === "lasso") {
-        // Lasso pointer move is handled in handlePointerMove
       }
       return;
     }
@@ -4414,6 +4747,7 @@ export default function Editor({
 
     isDrawing.current = true;
     lastPos.current = coords;
+    lastMovePixelRef.current = coords;
     startPos.current = coords;
     strokeStartData.current = [...layer.data];
     strokePixels.current = [{ x: coords.x, y: coords.y }];
@@ -4577,70 +4911,76 @@ export default function Editor({
       selectionStart
     ) {
       const activeAction = selectionAction || selectionActionRef.current;
-      if (selectType === "rect") {
-        const coords = getClampedPixelCoords(e);
-        if (!coords) return;
+      const coords = getClampedPixelCoords(e);
 
-        if (activeAction === "create") {
-          const x = Math.min(selectionStart.x, coords.x);
-          const y = Math.min(selectionStart.y, coords.y);
-          const w = Math.abs(coords.x - selectionStart.x) + 1;
-          const h = Math.abs(coords.y - selectionStart.y) + 1;
-
-          const newMask = new Array(width * height).fill(false);
-          for (let sy = 0; sy < h; sy++) {
-            for (let sx = 0; sx < w; sx++) {
-              const px = x + sx;
-              const py = y + sy;
-              if (px >= 0 && px < width && py >= 0 && py < height) {
-                newMask[py * width + px] = true;
-              }
-            }
-          }
-          setSelectionMask(newMask);
-        } else if (activeAction === "move" && selection) {
-          const dx = coords.x - selectionStart.x;
-          const dy = coords.y - selectionStart.y;
-          if (dx !== 0 || dy !== 0) {
-            setPasteCount(0); // Fade out counter on move
-          }
+      if (activeAction === "move" && selection && coords) {
+        const dx = coords.x - selectionStart.x;
+        const dy = coords.y - selectionStart.y;
+        if (dx !== 0 || dy !== 0) {
+          setPasteCount(0);
           setSelection({
             ...selection,
             x: selection.x + dx,
             y: selection.y + dy,
           });
           setSelectionStart(coords);
-        } else if (activeAction === "scale" && selection) {
-          const w = Math.max(1, coords.x - selection.x + 1);
-          const h = Math.max(1, coords.y - selection.y + 1);
-          setSelection({
-            ...selection,
-            w,
-            h,
-          });
-        } else if (activeAction === "rotate" && selection && selectionStart) {
-          const unclamped = getUnclampedPixelCoords(e);
-          if (unclamped) {
-            const cx = selection.x + selection.w / 2;
-            const cy = selection.y + selection.h / 2;
-            const currentAngle = Math.atan2(unclamped.y - cy, unclamped.x - cx) * (180 / Math.PI);
-            setSelection({
-              ...selection,
-              angle: currentAngle - (selectionStart.angleOffset || 0),
-            });
-          }
         }
-      } else if (selectType === "lasso" && activeAction === "create") {
+        return;
+      } else if (activeAction === "scale" && selection && coords) {
+        const w = Math.max(1, coords.x - selection.x + 1);
+        const h = Math.max(1, coords.y - selection.y + 1);
+        setSelection({
+          ...selection,
+          w,
+          h,
+        });
+        return;
+      } else if (activeAction === "rotate" && selection && selectionStart) {
         const unclamped = getUnclampedPixelCoords(e);
         if (unclamped) {
-          setLassoPoints((prev) => {
-            const last = prev[prev.length - 1];
-            if (!last || last.x !== unclamped.x || last.y !== unclamped.y) {
-              return [...prev, { x: unclamped.x, y: unclamped.y }];
-            }
-            return prev;
+          const cx = selection.x + selection.w / 2;
+          const cy = selection.y + selection.h / 2;
+          const currentAngle = Math.atan2(unclamped.y - cy, unclamped.x - cx) * (180 / Math.PI);
+          setSelection({
+            ...selection,
+            angle: currentAngle - (selectionStart.angleOffset || 0),
           });
         }
+        return;
+      }
+
+      if (selectType === "rect" && activeAction === "create" && coords) {
+        const x = Math.min(selectionStart.x, coords.x);
+        const y = Math.min(selectionStart.y, coords.y);
+        const w = Math.abs(coords.x - selectionStart.x) + 1;
+        const h = Math.abs(coords.y - selectionStart.y) + 1;
+
+        const newMask = new Array(width * height).fill(false);
+        for (let sy = 0; sy < h; sy++) {
+          for (let sx = 0; sx < w; sx++) {
+            const px = x + sx;
+            const py = y + sy;
+            if (px >= 0 && px < width && py >= 0 && py < height) {
+              newMask[py * width + px] = true;
+            }
+          }
+        }
+        const base = prevSelectionMaskRef.current;
+        if (base && selectMode === "add") {
+          setSelectionMask(base.map((v, i) => v || newMask[i]));
+        } else if (base && selectMode === "subtract") {
+          setSelectionMask(base.map((v, i) => v && !newMask[i]));
+        } else {
+          setSelectionMask(newMask);
+        }
+      } else if (selectType === "lasso" && activeAction === "create" && coords) {
+        setLassoPoints((prev) => {
+          const last = prev[prev.length - 1];
+          if (!last || last.x !== coords.x || last.y !== coords.y) {
+            return [...prev, { x: coords.x, y: coords.y }];
+          }
+          return prev;
+        });
       }
       return;
     }
@@ -4663,6 +5003,16 @@ export default function Editor({
 
     const layer = frames[currentFrame].layers[currentLayer];
     if (!layer.visible || layer.locked) return;
+
+    if (
+      !(currentTool === "shape" && currentShape === "rope") &&
+      lastMovePixelRef.current &&
+      lastMovePixelRef.current.x === coords.x &&
+      lastMovePixelRef.current.y === coords.y
+    ) {
+      return;
+    }
+    lastMovePixelRef.current = coords;
 
     const sizeToUse = currentTool === "eraser" || currentTool === "erase-fill" ? eraserSize : brushSize;
     const colorToUse =
@@ -4700,7 +5050,7 @@ export default function Editor({
           );
           lastPos.current = coords;
         }
-        drawToCanvas(activeStrokeFrames.current, currentFrame);
+        scheduleDrawToCanvas(activeStrokeFrames.current, currentFrame);
         
         // Collect points for perfect stroke analysis
         strokePixels.current.push({ x: coords.x, y: coords.y });
@@ -4772,7 +5122,7 @@ export default function Editor({
         }
         if (newLayerData) {
           activeStrokeFrames.current[currentFrame].layers[currentLayer].data = newLayerData;
-          drawToCanvas(activeStrokeFrames.current, currentFrame);
+          scheduleDrawToCanvas(activeStrokeFrames.current, currentFrame);
         }
       }
     } else if (currentTool === "gradient") {
@@ -4788,7 +5138,7 @@ export default function Editor({
           [...strokeStartData.current]
         );
         activeStrokeFrames.current[currentFrame].layers[currentLayer].data = newLayerData;
-        drawToCanvas(activeStrokeFrames.current, currentFrame);
+        scheduleDrawToCanvas(activeStrokeFrames.current, currentFrame);
       }
     } else if (currentTool === "contour-fill") {
       if (activeStrokeFrames.current && strokeStartData.current) {
@@ -4800,7 +5150,7 @@ export default function Editor({
           [...strokeStartData.current]
         );
         activeStrokeFrames.current[currentFrame].layers[currentLayer].data = newLayerData;
-        drawToCanvas(activeStrokeFrames.current, currentFrame);
+        scheduleDrawToCanvas(activeStrokeFrames.current, currentFrame);
       }
     }
   };
@@ -4835,10 +5185,10 @@ export default function Editor({
       }
       setPickerPreviewState(null);
     }
-    if (currentTool === "select" && selectionAction) {
-      if (selectType === "rect" || selectType === "lasso") {
-        if (selectionAction === "create" && selectType === "lasso" && lassoPoints.length > 2) {
-          // Draw polygon to an offscreen canvas to generate mask
+    if (currentTool === "select" && (selectionAction || selectionActionRef.current)) {
+      const activeAction = selectionAction || selectionActionRef.current;
+      if (activeAction === "create" && selectType === "lasso") {
+        if (lassoPoints.length > 2) {
           const canvas = document.createElement("canvas");
           canvas.width = width;
           canvas.height = height;
@@ -4848,88 +5198,51 @@ export default function Editor({
             ctx.fillRect(0, 0, width, height);
             ctx.fillStyle = "white";
             ctx.beginPath();
-            ctx.moveTo(lassoPoints[0].x, lassoPoints[0].y);
+            ctx.moveTo(lassoPoints[0].x + 0.5, lassoPoints[0].y + 0.5);
             for (let i = 1; i < lassoPoints.length; i++) {
-              ctx.lineTo(lassoPoints[i].x, lassoPoints[i].y);
+              ctx.lineTo(lassoPoints[i].x + 0.5, lassoPoints[i].y + 0.5);
             }
             ctx.closePath();
             ctx.fill();
-            
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
             const imgData = ctx.getImageData(0, 0, width, height).data;
             const newMask = new Array(width * height).fill(false);
             for (let i = 0; i < width * height; i++) {
-              if (imgData[i * 4] > 128) {
+              if (imgData[i * 4] > 64) {
                 newMask[i] = true;
               }
             }
-            
-            // Auto-float lasso selection
-            const bounds = getMaskBounds(newMask);
-            if (bounds) {
-              const layer = frames[currentFrame].layers[currentLayer];
-              const extractedData = new Array(bounds.w * bounds.h).fill("");
-              const newLayerData = [...layer.data];
-              for (let sy = 0; sy < bounds.h; sy++) {
-                for (let sx = 0; sx < bounds.w; sx++) {
-                  const pIdx = (bounds.y + sy) * width + (bounds.x + sx);
-                  if (newMask[pIdx]) {
-                    extractedData[sy * bounds.w + sx] = layer.data[pIdx];
-                    newLayerData[pIdx] = "";
-                  }
-                }
-              }
-              setSelection({
-                x: bounds.x,
-                y: bounds.y,
-                w: bounds.w,
-                h: bounds.h,
-                data: extractedData,
-                originalW: bounds.w,
-                originalH: bounds.h,
-              });
-              updateCurrentLayer(newLayerData, true);
-              setSelectionMask(null);
+
+            const base = prevSelectionMaskRef.current;
+            let finalMask = newMask;
+            if (base && selectMode === "add") {
+              finalMask = base.map((v, i) => v || newMask[i]);
+            } else if (base && selectMode === "subtract") {
+              finalMask = base.map((v, i) => v && !newMask[i]);
             }
-          }
-          setLassoPoints([]);
-        } else if (selectionAction === "create" && selectType === "rect" && selectionMask) {
-          // Auto-float rect selection
-          const bounds = getMaskBounds(selectionMask);
-          if (bounds) {
-            const layer = frames[currentFrame].layers[currentLayer];
-            const extractedData = new Array(bounds.w * bounds.h).fill("");
-            const newLayerData = [...layer.data];
-            for (let sy = 0; sy < bounds.h; sy++) {
-              for (let sx = 0; sx < bounds.w; sx++) {
-                const pIdx = (bounds.y + sy) * width + (bounds.x + sx);
-                if (selectionMask[pIdx]) {
-                  extractedData[sy * bounds.w + sx] = layer.data[pIdx];
-                  newLayerData[pIdx] = "";
-                }
-              }
-            }
-            setSelection({
-              x: bounds.x,
-              y: bounds.y,
-              w: bounds.w,
-              h: bounds.h,
-              data: extractedData,
-              originalW: bounds.w,
-              originalH: bounds.h,
-            });
-            updateCurrentLayer(newLayerData, true);
-            setSelectionMask(null);
+            setSelectionMask(finalMask.some(Boolean) ? finalMask : null);
           }
         }
-        
-        setSelectionAction(null);
-        selectionActionRef.current = null;
-        setSelectionStart(null);
-        return;
+        setLassoPoints([]);
+      } else if (activeAction === "create" && selectType === "rect") {
+        if (selectionMask && !selectionMask.some(Boolean)) {
+          setSelectionMask(null);
+        }
       }
+
+      prevSelectionMaskRef.current = null;
+      setSelectionAction(null);
+      selectionActionRef.current = null;
+      setSelectionStart(null);
+      return;
     }
 
     if (!isDrawing.current) return;
+    flushScheduledDraw();
+    lastMovePixelRef.current = null;
     isDrawing.current = false;
 
     // Release pointer capture
@@ -5175,7 +5488,7 @@ export default function Editor({
 
   const restoreDeletedItem = (item: {
     id: string;
-    type: "clear" | "layer" | "frame";
+    type: "clear" | "layer" | "frame" | "undo";
     name: string;
     data: any;
     timestamp: number;
@@ -5184,6 +5497,14 @@ export default function Editor({
     if (item.type === "clear") {
       const newFrames = [...frames];
       newFrames[currentFrame].layers[currentLayer].data = [...item.data];
+      setFrames(newFrames);
+    } else if (item.type === "undo") {
+      const newFrames = [...frames];
+      newFrames[currentFrame] = {
+        ...newFrames[currentFrame],
+        layers: (item.data?.layers || []).map((l: any) => ({ ...l, data: [...l.data] })),
+        texts: item.data?.texts ? [...item.data.texts] : [],
+      };
       setFrames(newFrames);
     } else if (item.type === "layer") {
       const newFrames = [...frames];
@@ -5223,10 +5544,6 @@ export default function Editor({
 
   // Layer Management
   const addLayer = () => {
-    if (!isPro && frames[currentFrame].layers.length >= FREE_LAYER_LIMIT) {
-      setShowUpgradeModal(true);
-      return;
-    }
     const newLayer: Layer = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
       name: `Layer ${frames[currentFrame].layers.length + 1}`,
@@ -5339,10 +5656,6 @@ export default function Editor({
   };
 
   const duplicateLayer = (idx: number) => {
-    if (!isPro && frames[currentFrame].layers.length >= FREE_LAYER_LIMIT) {
-      setShowUpgradeModal(true);
-      return;
-    }
     const frame = frames[currentFrame];
     const layerToDuplicate = frame.layers[idx];
     const newLayer: Layer = {
@@ -5790,9 +6103,6 @@ export default function Editor({
     const fileName = `${config.name}-frame-${
       currentFrame + 1
     }-${exportResolution}.${ext}`;
-    if (!isPro) {
-      addWatermark(canvas, userName);
-    }
     const dataUrl = canvas.toDataURL(mimeType, useJpeg ? 0.95 : undefined);
 
     if (Capacitor.isNativePlatform()) {
@@ -5851,9 +6161,6 @@ export default function Editor({
     const ext = useJpeg ? "jpg" : "png";
     const mimeType = useJpeg ? "image/jpeg" : "image/png";
     const fileName = `${config.name}-spritesheet-${exportResolution}.${ext}`;
-    if (!isPro) {
-      addWatermark(canvas, userName);
-    }
     const dataUrl = canvas.toDataURL(mimeType, useJpeg ? 0.95 : undefined);
 
     if (Capacitor.isNativePlatform()) {
@@ -5928,9 +6235,6 @@ export default function Editor({
           ctx.fillText(t.text, t.x * scale, t.y * scale);
         });
 
-        if (!isPro) {
-          addWatermark(canvas, userName);
-        }
         gif.addFrame(canvas, { delay: delay });
       }
 
@@ -6031,31 +6335,103 @@ export default function Editor({
 
 
 
+  const convertPhotoUrlToCurrentLayer = (src: string) => {
+    const img = new Image();
+    img.onload = () => {
+      const layer = frames[currentFrame]?.layers[currentLayer];
+      if (!layer || layer.locked) return;
+      const off = document.createElement("canvas");
+      off.width = width;
+      off.height = height;
+      const ctx = off.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, width, height);
+      const scaleFit = Math.min(width / img.width, height / img.height);
+      const dw = Math.max(1, Math.round(img.width * scaleFit));
+      const dh = Math.max(1, Math.round(img.height * scaleFit));
+      const dx = Math.floor((width - dw) / 2);
+      const dy = Math.floor((height - dh) / 2);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "medium";
+      ctx.drawImage(img, dx, dy, dw, dh);
+      const imgData = ctx.getImageData(0, 0, width, height).data;
+      const nextData = [...layer.data];
+      for (let i = 0; i < width * height; i++) {
+        const a = imgData[i * 4 + 3];
+        if (a >= 40) {
+          const r = imgData[i * 4].toString(16).padStart(2, "0");
+          const g = imgData[i * 4 + 1].toString(16).padStart(2, "0");
+          const b = imgData[i * 4 + 2].toString(16).padStart(2, "0");
+          nextData[i] = `#${r}${g}${b}`;
+        }
+      }
+      updateCurrentLayer(nextData, true);
+      sound.playAction();
+      showSaveToast("🖼️ Foto aplicada na camada atual!");
+    };
+    img.src = src;
+  };
+
+  const handleImportPhotoToCanvas = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (typeof event.target?.result === "string") {
+        convertPhotoUrlToCurrentLayer(event.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleImportReference = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
       if (typeof event.target?.result === "string") {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 200;
+          // Optimize oversized photos while keeping crisp HD clarity
+          let finalUrl = event.target!.result as string;
+          const maxTex = 1024;
+          if (img.width > maxTex || img.height > maxTex) {
+            const ratioTex = Math.min(maxTex / img.width, maxTex / img.height);
+            const tw = Math.max(1, Math.round(img.width * ratioTex));
+            const th = Math.max(1, Math.round(img.height * ratioTex));
+            const c = document.createElement("canvas");
+            c.width = tw;
+            c.height = th;
+            const cctx = c.getContext("2d");
+            if (cctx) {
+              cctx.imageSmoothingEnabled = true;
+              cctx.imageSmoothingQuality = "high";
+              cctx.drawImage(img, 0, 0, tw, th);
+              finalUrl = c.toDataURL("image/png");
+            }
+          }
+
+          const parentRect = canvasRef.current?.parentElement?.getBoundingClientRect();
+          const sheetW = parentRect ? parentRect.width / Math.max(0.2, zoom) : 240;
+          const sheetH = parentRect ? parentRect.height / Math.max(0.2, zoom) : 240;
+          const maxDim = Math.max(160, Math.min(sheetW, sheetH) * 0.85);
+
           let w = img.width;
           let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            const ratio = Math.min(maxDim / w, maxDim / h);
-            w *= ratio;
-            h *= ratio;
-          }
-          
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+
           const newRef = {
             id: Date.now().toString(),
-            url: event.target!.result as string,
-            x: 0,
-            y: 0,
+            url: finalUrl,
+            x: Math.round((sheetW - w) / 2),
+            y: Math.round((sheetH - h) / 2),
             width: w,
             height: h,
-            opacity: 0.5,
+            opacity: 0.55,
             visible: true,
             selected: true,
             aboveCanvas: true,
@@ -6065,6 +6441,7 @@ export default function Editor({
             ...prev.map(r => ({ ...r, selected: false })),
             newRef
           ]);
+          sound.playClick();
         };
         img.src = event.target.result;
       }
@@ -6122,6 +6499,8 @@ export default function Editor({
           referenceImages={referenceImages}
           setReferenceImages={setReferenceImages}
           handleImportReference={handleImportReference}
+          onImportPhotoToCanvas={handleImportPhotoToCanvas}
+          onConvertRefToCanvas={convertPhotoUrlToCurrentLayer}
           uiScale={uiScale}
           isPlaying={isPlaying}
           setIsPlaying={setIsPlaying}
@@ -6162,6 +6541,11 @@ export default function Editor({
           showBatchActions={showBatchActions}
           setShowBatchActions={setShowBatchActions}
           toggleBatchActions={toggleBatchActions}
+          onOpenAudioFx={() => setShowAudioFxModal(true)}
+          audioClipsCount={audioClips.length}
+          onOpenTrash={() => { sound.playClick(); setShowDeletedHistory(true); }}
+          trashCount={deletedHistory.length}
+          onOpenVoxel3D={() => { sound.playClick(); setShowVoxelStudioModal(true); }}
         />
       ) : isPreviewMode ? (
         <div className="fixed top-4 left-1/2 transform -translate-x-1/2 bg-black/80 backdrop-blur-md border border-white/10 rounded-full px-4 py-2 flex items-center gap-4 z-[10000] animate-in slide-in-from-top-4 duration-300">
@@ -6275,6 +6659,25 @@ export default function Editor({
         setSizePressureEnabled={setSizePressureEnabled}
         opacityPressureEnabled={opacityPressureEnabled}
         setOpacityPressureEnabled={setOpacityPressureEnabled}
+        selectMode={selectMode}
+        setSelectMode={setSelectMode}
+        selectionTolerance={selectionTolerance}
+        setSelectionTolerance={setSelectionTolerance}
+        wandContiguous={wandContiguous}
+        setWandContiguous={setWandContiguous}
+        hasSelection={Boolean(selection || selectionMask)}
+        onSelectAll={selectAllMask}
+        onInvertSelection={invertSelectionMask}
+        onClearSelection={clearSelectionMask}
+        onDeselect={deselectAll}
+        onCopySelection={copySelection}
+        onCutSelection={cutSelection}
+        onPasteSelection={handlePaste}
+        onFlipSelectionH={() => flipSelection(true)}
+        onFlipSelectionV={() => flipSelection(false)}
+        onRotateSelection={handleRotateSelection}
+        onFillSelection={fillSelectionMask}
+        onLiftSelection={() => liftSelectionFromMask()}
       />
       )}
 
@@ -6450,9 +6853,8 @@ export default function Editor({
               <img
                 src={ref.url}
                 alt="Reference Behind"
-                className="w-full h-full"
+                className="w-full h-full object-contain"
                 style={{ 
-                  imageRendering: "pixelated",
                   transform: `scale(${ref.flipX ? -1 : 1}, ${ref.flipY ? -1 : 1})`
                 }}
               />
@@ -6625,30 +7027,34 @@ export default function Editor({
               <img
                 src={ref.url}
                 alt="Reference Above"
-                className="w-full h-full"
+                className="w-full h-full object-contain"
                 style={{ 
-                  imageRendering: "pixelated",
                   transform: `scale(${ref.flipX ? -1 : 1}, ${ref.flipY ? -1 : 1})`
                 }}
               />
             </div>
           ))}
 
-          {/* Indicador / Pontinho de Aproximação da Caneta sobre a folha */}
-          {penHoverCoords && (
-            <div 
-              className="absolute pointer-events-none z-[100] transition-transform duration-75 ease-out"
-              style={{
-                left: `${(penHoverCoords.x / width) * 100}%`,
-                top: `${(penHoverCoords.y / height) * 100}%`,
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              <div className="w-4 h-4 rounded-full border-2 border-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.9)] bg-cyan-400/20 animate-pulse flex items-center justify-center">
-                <div className="w-1 h-1 rounded-full bg-white shadow-md" />
+          {/* Indicador / Ponta do Lápis sobre a folha (diminui dinamicamente ao dar zoom para não tapar os pixels) */}
+          {penHoverCoords && (() => {
+            const screenTipScale = zoom <= 1 ? 1 : Math.max(0.4, 1 / Math.pow(zoom, 0.35));
+            const canvasCompensatedScale = screenTipScale / Math.max(0.25, zoom);
+            return (
+              <div
+                className="absolute pointer-events-none z-[100]"
+                style={{
+                  left: `${((penHoverCoords.x + 0.5) / width) * 100}%`,
+                  top: `${((penHoverCoords.y + 0.5) / height) * 100}%`,
+                  transform: `translate(-50%, -50%) scale(${canvasCompensatedScale})`,
+                  transformOrigin: 'center center',
+                }}
+              >
+                <div className="w-3.5 h-3.5 rounded-[3px] border-[1.5px] border-[#f0c46c] bg-[#1b120c]/55 shadow-[0_1px_2px_rgba(0,0,0,0.85)] flex items-center justify-center">
+                  <div className="w-1 h-1 rounded-none bg-[#ffe29a]" />
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Auto-select Layer Badge Overlay */}
           <AnimatePresence>
@@ -6886,196 +7292,450 @@ export default function Editor({
             </div>
           )}
 
-          {(selection || selectionMask) && (
-            <div
-              className={`absolute border-2 border-dashed border-[var(--accent-color)] pointer-events-none z-10`}
-              style={
-                (selection
-                  ? {
-                      left: `${(selection.x / width) * 100}%`,
-                      top: `${(selection.y / height) * 100}%`,
-                      width: `${(selection.w / width) * 100}%`,
-                      height: `${(selection.h / height) * 100}%`,
-                      transform: `rotate(${selection.angle || 0}deg)`,
-                      transformOrigin: "center center",
-                      "--lasso-color": "var(--accent-color)",
-                    }
-                  : selectionMask
-                  ? (() => {
-                      const b = getMaskBounds(selectionMask);
-                      if (!b) return {};
-                      return {
-                        left: `${(b.x / width) * 100}%`,
-                        top: `${(b.y / height) * 100}%`,
-                        width: `${(b.w / width) * 100}%`,
-                        height: `${(b.h / height) * 100}%`,
-                        transform: `rotate(${selection?.angle || 0}deg)`,
-                        transformOrigin: "center center",
-                      };
-                    })()
-                  : {}) as React.CSSProperties
-              }
+          {/* Pixel-Accurate SVG Marching Ants & Live Lasso Overlay */}
+          {(selectionMask || lassoPoints.length > 1) && (
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              className="absolute inset-0 w-full h-full pointer-events-none z-20 overflow-visible"
+              shapeRendering="crispEdges"
             >
-              {selection && pasteCount > 1 && (
-                <AnimatePresence>
-                  <motion.div
-                    initial={{ opacity: 0, y: 10, x: "-50%", scale: 0.5 / zoom }}
-                    animate={{ opacity: 1, y: 0, x: "-50%", scale: 1 / zoom }}
-                    exit={{ opacity: 0, scale: 0.5 / zoom, x: "-50%" }}
-                    style={{ top: -24 / zoom }}
-                    className="absolute left-1/2 bg-[var(--accent-color)] text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-lg pointer-events-none z-20 border border-white/20 whitespace-nowrap"
-                  >
-                    {pasteCount} CÓPIAS
-                  </motion.div>
-                </AnimatePresence>
-              )}
-              {selection && selection.data.length > 0 && (
-                <div className="absolute inset-0 pointer-events-none opacity-80">
-                  <MiniLayerCanvas
-                    layerData={selection.data}
-                    width={selection.originalW}
-                    height={selection.originalH}
-                    className="w-full h-full object-fill"
-                  />
-                </div>
-              )}
-              {currentTool === "select" && (
-                <>
-                  {selection && (
-                    <div
-                      className="absolute w-6 h-6 bg-[var(--accent-color)] rounded-full pointer-events-auto cursor-se-resize shadow-md flex items-center justify-center"
-                      style={{ 
-                        bottom: -12 / zoom, 
-                        right: -12 / zoom,
-                        transform: `scale(${1 / zoom})`,
-                        transformOrigin: 'bottom right'
-                      }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        setSelectionAction("scale");
-                        setSelectionStart({ x: e.clientX, y: e.clientY });
-                      }}
-                    >
-                      <div className="w-2 h-2 bg-white rounded-full pointer-events-none" />
-                    </div>
-                  )}
-
-                  {selection && (
-                    <div
-                      className="absolute w-6 h-6 bg-[var(--accent-color)] rounded-full pointer-events-auto cursor-grab shadow-md flex items-center justify-center border-2 border-white"
-                      style={{ 
-                        top: -12 / zoom, 
-                        right: -12 / zoom,
-                        transform: `scale(${1 / zoom})`,
-                        transformOrigin: 'top right'
-                      }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        setSelectionAction("rotate");
-                        selectionActionRef.current = "rotate";
-                        
-                        let offset = 0;
-                        const coords = getUnclampedPixelCoords(e);
-                        if (coords) {
-                          const cx = selection.x + selection.w / 2;
-                          const cy = selection.y + selection.h / 2;
-                          const startAngle = Math.atan2(coords.y - cy, coords.x - cx) * (180 / Math.PI);
-                          offset = startAngle - (selection.angle || 0);
+              {selectionMask &&
+                (() => {
+                  const edges: string[] = [];
+                  const fills: string[] = [];
+                  for (let y = 0; y < height; y++) {
+                    const rowOffset = y * width;
+                    let runStart = -1;
+                    for (let x = 0; x < width; x++) {
+                      const idx = rowOffset + x;
+                      if (selectionMask[idx]) {
+                        if (runStart === -1) runStart = x;
+                        if (y === 0 || !selectionMask[idx - width]) {
+                          edges.push(`M${x},${y}H${x + 1}`);
                         }
-                        
-                        setSelectionStart({ x: e.clientX, y: e.clientY, angleOffset: offset });
-                      }}
-                    >
-                      <RotateCw size={12} className="text-white" />
-                    </div>
-                  )}
+                        if (y === height - 1 || !selectionMask[idx + width]) {
+                          edges.push(`M${x},${y + 1}H${x + 1}`);
+                        }
+                        if (x === 0 || !selectionMask[idx - 1]) {
+                          edges.push(`M${x},${y}V${y + 1}`);
+                        }
+                        if (x === width - 1 || !selectionMask[idx + 1]) {
+                          edges.push(`M${x + 1},${y}V${y + 1}`);
+                        }
+                      } else if (runStart !== -1) {
+                        fills.push(`M${runStart},${y}h${x - runStart}v1h-${x - runStart}Z`);
+                        runStart = -1;
+                      }
+                    }
+                    if (runStart !== -1) {
+                      fills.push(`M${runStart},${y}h${width - runStart}v1h-${width - runStart}Z`);
+                    }
+                  }
+                  const edgePath = edges.join("");
+                  const fillPath = fills.join("");
+                  return (
+                    <g>
+                      {fillPath && (
+                        <path d={fillPath} fill="rgba(245, 194, 88, 0.17)" />
+                      )}
+                      {edgePath && (
+                        <>
+                          <path
+                            d={edgePath}
+                            fill="none"
+                            stroke="#120a06"
+                            strokeWidth="2.2"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                          <path
+                            d={edgePath}
+                            fill="none"
+                            stroke="#ffe29a"
+                            strokeWidth="2"
+                            strokeDasharray="5 5"
+                            vectorEffect="non-scaling-stroke"
+                          >
+                            <animate
+                              attributeName="stroke-dashoffset"
+                              from="0"
+                              to="-10"
+                              dur="0.45s"
+                              repeatCount="indefinite"
+                            />
+                          </path>
+                        </>
+                      )}
+                    </g>
+                  );
+                })()}
 
-                  <div 
-                    className="absolute right-0 flex gap-2 pointer-events-auto bg-black/90 backdrop-blur-md border border-white/10 p-1.5 rounded-2xl shadow-2xl items-center"
-                    style={{ 
-                      top: -52 / zoom,
+              {lassoPoints.length > 1 &&
+                (() => {
+                  const pts = lassoPoints
+                    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x + 0.5},${p.y + 0.5}`)
+                    .join(" ");
+                  return (
+                    <g shapeRendering="geometricPrecision">
+                      <path
+                        d={`${pts} Z`}
+                        fill="rgba(245, 194, 88, 0.22)"
+                        stroke="#120a06"
+                        strokeWidth="2.5"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <path
+                        d={`${pts} Z`}
+                        fill="none"
+                        stroke="#ffe29a"
+                        strokeWidth="2"
+                        strokeDasharray="5 5"
+                        vectorEffect="non-scaling-stroke"
+                      >
+                        <animate
+                          attributeName="stroke-dashoffset"
+                          from="0"
+                          to="-10"
+                          dur="0.4s"
+                          repeatCount="indefinite"
+                        />
+                      </path>
+                    </g>
+                  );
+                })()}
+            </svg>
+          )}
+
+          {(selection || selectionMask) &&
+            (() => {
+              const box = selection
+                ? { x: selection.x, y: selection.y, w: selection.w, h: selection.h }
+                : selectionMask
+                ? getMaskBounds(selectionMask)
+                : null;
+              if (!box) return null;
+              const toolbarAtBottom = box.y < Math.max(4, Math.round(height * 0.22));
+
+              return (
+                <div
+                  className={`absolute pointer-events-none z-20 ${
+                    selection
+                      ? "border-2 border-dashed border-[#ffe29a] shadow-[0_0_0_1px_#120a06]"
+                      : "border border-[#f5c258]/45"
+                  }`}
+                  style={
+                    {
+                      left: `${(box.x / width) * 100}%`,
+                      top: `${(box.y / height) * 100}%`,
+                      width: `${(box.w / width) * 100}%`,
+                      height: `${(box.h / height) * 100}%`,
+                      transform: `rotate(${selection?.angle || 0}deg)`,
+                      transformOrigin: "center center",
+                    } as React.CSSProperties
+                  }
+                >
+                  {/* Dimension & Mode Badge */}
+                  <div
+                    className="absolute left-0 bg-[#1b120c] text-[#ffe29a] text-[9px] font-black px-1.5 py-0.5 rounded border border-[#8b5a2b] shadow-[0_2px_0_#090503] pointer-events-none whitespace-nowrap flex items-center gap-1"
+                    style={{
+                      top: -22 / zoom,
                       transform: `scale(${1 / zoom})`,
-                      transformOrigin: 'bottom right'
+                      transformOrigin: "bottom left",
                     }}
                   >
-                    {/* Confirmar / Aplicar na Tela */}
-                    <button
-                      className="bg-green-500 hover:bg-green-600 text-white p-2 rounded-xl transition-all active:scale-90 flex items-center justify-center"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        sound.playClick();
-                        if (selection) commitSelection();
-                        setSelection(null);
-                        setSelectionMask(null);
-                        setSelectionAction(null);
-                        selectTool("pencil");
-                      }}
-                      title="Aplicar Alterações"
-                    >
-                      <Check size={18} strokeWidth={3} />
-                    </button>
-
-                    {/* Copiar */}
-                    <button
-                      className="bg-white/5 hover:bg-white/15 text-white p-2 rounded-xl transition-all active:scale-90 flex items-center justify-center border border-white/5"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        copySelection();
-                      }}
-                      title="Copiar Seleção"
-                    >
-                      <Copy size={16} />
-                    </button>
-
-                    {/* Recortar */}
-                    <button
-                      className="bg-white/5 hover:bg-white/15 text-white p-2 rounded-xl transition-all active:scale-90 flex items-center justify-center border border-white/5"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        cutSelection();
-                      }}
-                      title="Recortar Seleção"
-                    >
-                      <Scissors size={16} />
-                    </button>
-
-                    {/* Apagar conteúdo selecionado */}
-                    <button
-                      className="bg-red-500/20 hover:bg-red-500/30 text-red-400 p-2 rounded-xl transition-all active:scale-90 flex items-center justify-center border border-red-500/10"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        clearSelectionMask();
-                      }}
-                      title="Apagar Conteúdo"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-
-                    {/* Cancelar / Desmarcar */}
-                    <button
-                      className="bg-white/5 hover:bg-red-500/20 hover:text-red-400 text-white/60 p-2 rounded-xl transition-all active:scale-90 flex items-center justify-center border border-white/5"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        sound.playClick();
-                        setSelection(null);
-                        setSelectionMask(null);
-                        setSelectionAction(null);
-                        selectTool("pencil");
-                      }}
-                      title="Desmarcar"
-                    >
-                      <X size={16} />
-                    </button>
+                    <span>
+                      {box.w}×{box.h}px
+                    </span>
+                    <span className="text-[#9c8262]">•</span>
+                    <span className="text-[#f3e3c6] uppercase">
+                      {selection ? "Mover/Escalar" : "Área Selecionada"}
+                    </span>
                   </div>
-                </>
-              )}
-            </div>
-          )}
+
+                  {selection && pasteCount > 1 && (
+                    <AnimatePresence>
+                      <motion.div
+                        initial={{ opacity: 0, y: 10, x: "-50%", scale: 0.5 / zoom }}
+                        animate={{ opacity: 1, y: 0, x: "-50%", scale: 1 / zoom }}
+                        exit={{ opacity: 0, scale: 0.5 / zoom, x: "-50%" }}
+                        style={{ top: -24 / zoom }}
+                        className="absolute left-1/2 bg-[var(--accent-color)] text-[#fff6e3] text-[10px] font-black px-2 py-0.5 rounded border border-[#ffe29a] shadow-[0_2px_0_#090503] pointer-events-none z-20 whitespace-nowrap"
+                      >
+                        {pasteCount} CÓPIAS
+                      </motion.div>
+                    </AnimatePresence>
+                  )}
+
+                  {selection && selection.data.length > 0 && (
+                    <div className="absolute inset-0 pointer-events-none opacity-90">
+                      <MiniLayerCanvas
+                        layerData={selection.data}
+                        width={selection.originalW}
+                        height={selection.originalH}
+                        className="w-full h-full object-fill"
+                      />
+                    </div>
+                  )}
+
+                  {currentTool === "select" && (
+                    <>
+                      {/* Handle de Escala (Canto Inferior Direito) */}
+                      {selection && (
+                        <div
+                          className="absolute w-6 h-6 bg-[#f5c258] hover:bg-[#ffe29a] rounded-sm pointer-events-auto cursor-se-resize shadow-[0_2px_0_#090503] flex items-center justify-center border-2 border-[#120a06]"
+                          style={{
+                            bottom: -12 / zoom,
+                            right: -12 / zoom,
+                            transform: `scale(${1 / zoom})`,
+                            transformOrigin: "bottom right",
+                          }}
+                          title="Arraste para redimensionar"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setSelectionAction("scale");
+                            selectionActionRef.current = "scale";
+                            setSelectionStart({ x: e.clientX, y: e.clientY });
+                          }}
+                        >
+                          <div className="w-2 h-2 bg-[#120a06] rounded-none pointer-events-none" />
+                        </div>
+                      )}
+
+                      {/* Handle de Rotação Livre (Canto Superior Direito) */}
+                      {selection && (
+                        <div
+                          className="absolute w-6 h-6 bg-[#d48b28] hover:bg-[#f5c258] rounded-sm pointer-events-auto cursor-grab shadow-[0_2px_0_#090503] flex items-center justify-center border-2 border-[#120a06]"
+                          style={{
+                            top: -12 / zoom,
+                            right: -12 / zoom,
+                            transform: `scale(${1 / zoom})`,
+                            transformOrigin: "top right",
+                          }}
+                          title="Arraste para girar livremente"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setSelectionAction("rotate");
+                            selectionActionRef.current = "rotate";
+
+                            let offset = 0;
+                            const coords = getUnclampedPixelCoords(e);
+                            if (coords) {
+                              const cx = selection.x + selection.w / 2;
+                              const cy = selection.y + selection.h / 2;
+                              const startAngle =
+                                Math.atan2(coords.y - cy, coords.x - cx) * (180 / Math.PI);
+                              offset = startAngle - (selection.angle || 0);
+                            }
+
+                            setSelectionStart({ x: e.clientX, y: e.clientY, angleOffset: offset });
+                          }}
+                        >
+                          <RotateCw size={12} className="text-[#120a06]" strokeWidth={2.5} />
+                        </div>
+                      )}
+
+                      {/* Barra Flutuante Rústica de Ações na Tela */}
+                      <div
+                        className="absolute left-1/2 flex items-center gap-1 pointer-events-auto bg-[#241811] border-2 border-[#120a06] shadow-[inset_0_0_0_1px_#8b5a2b,0_4px_0_#090503] p-1 rounded-md z-30 whitespace-nowrap"
+                        style={
+                          toolbarAtBottom
+                            ? {
+                                bottom: -46 / zoom,
+                                transform: `translateX(-50%) scale(${1 / zoom})`,
+                                transformOrigin: "top center",
+                              }
+                            : {
+                                top: -50 / zoom,
+                                transform: `translateX(-50%) scale(${1 / zoom})`,
+                                transformOrigin: "bottom center",
+                              }
+                        }
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
+                        {selection ? (
+                          /* Modo Transformação Flutuante */
+                          <>
+                            <button
+                              className="bg-[#234d26] hover:bg-[#2f6633] text-[#d5f7d7] px-2 py-1.5 rounded border border-[#4ca352] transition-all active:translate-y-0.5 flex items-center gap-1 text-[9px] font-black uppercase"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                sound.playClick();
+                                commitSelection();
+                                setSelection(null);
+                                setSelectionMask(null);
+                                setSelectionAction(null);
+                              }}
+                              title="Fixar seleção na camada"
+                            >
+                              <Check size={14} strokeWidth={3} />
+                              <span>Fixar</span>
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRotateSelection();
+                              }}
+                              title="Girar 90°"
+                            >
+                              <RotateCw size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                flipSelection(true);
+                              }}
+                              title="Espelhar Horizontalmente"
+                            >
+                              <FlipHorizontal size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                flipSelection(false);
+                              }}
+                              title="Espelhar Verticalmente"
+                            >
+                              <FlipVertical size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copySelection();
+                              }}
+                              title="Duplicar Seleção"
+                            >
+                              <Copy size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#361614] hover:bg-[#5c201b] text-[#f5b4ad] p-1.5 rounded border border-[#8c3b32] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                clearSelectionMask();
+                              }}
+                              title="Apagar Trecho"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        ) : (
+                          /* Modo Máscara Ativa (Permite Pintar Dentro, Preencher, Inverter ou Destacar para Mover) */
+                          <>
+                            <button
+                              className="bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] px-2 py-1.5 rounded border border-[#f0c46c] transition-all active:translate-y-0.5 flex items-center gap-1 text-[9px] font-black uppercase"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                sound.playClick();
+                                liftSelectionFromMask();
+                              }}
+                              title="Destacar pixels para mover/redimensionar (ou clique e arraste dentro da seleção)"
+                            >
+                              <Move size={13} />
+                              <span>Mover</span>
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f5c258] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                fillSelectionMask();
+                              }}
+                              title="Preencher área com a cor atual"
+                            >
+                              <PaintBucket size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] px-1.5 py-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5 text-[9px] font-black uppercase"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                invertSelectionMask();
+                              }}
+                              title="Inverter Seleção"
+                            >
+                              Inv.
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRotateSelection();
+                              }}
+                              title="Girar 90°"
+                            >
+                              <RotateCw size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                flipSelection(true);
+                              }}
+                              title="Espelhar Horizontalmente"
+                            >
+                              <FlipHorizontal size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                copySelection();
+                              }}
+                              title="Copiar Seleção"
+                            >
+                              <Copy size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                cutSelection();
+                              }}
+                              title="Recortar Seleção"
+                            >
+                              <Scissors size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#361614] hover:bg-[#5c201b] text-[#f5b4ad] p-1.5 rounded border border-[#8c3b32] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                clearSelectionMask();
+                              }}
+                              title="Apagar Conteúdo Selecionado"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+
+                            <button
+                              className="bg-[#1b120c] hover:bg-[#361614] text-[#d8c29d] hover:text-[#f5b4ad] p-1.5 rounded border border-[#523722] transition-all active:translate-y-0.5"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deselectAll();
+                              }}
+                              title="Desmarcar Seleção"
+                            >
+                              <X size={14} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
           {/* Reference Image Control Overlay */}
           {(() => {
@@ -7084,7 +7744,7 @@ export default function Editor({
 
             return (
               <div
-                className="absolute pointer-events-auto border-2 border-[var(--accent-color)] shadow-2xl z-[20]"
+                className="absolute pointer-events-auto border-2 border-[#f5c258] shadow-[0_4px_18px_rgba(0,0,0,0.5)] z-[210] cursor-move"
                 style={{
                   left: selectedRef.x,
                   top: selectedRef.y,
@@ -7104,11 +7764,11 @@ export default function Editor({
                   });
                 }}
               >
-                <div className="absolute inset-0 border-2 border-dashed border-[var(--accent-color)] pointer-events-none" />
+                <div className="absolute inset-0 border border-dashed border-[#140d08]/70 pointer-events-none" />
 
                 {/* Resize Handles */}
                 <div
-                  className="absolute w-6 h-6 bg-[#10b981] rounded-full flex items-center justify-center cursor-nwse-resize pointer-events-auto shadow-lg border-2 border-white"
+                  className="absolute w-6 h-6 bg-[#f5c258] rounded-md flex items-center justify-center cursor-nwse-resize pointer-events-auto shadow-md border-2 border-[#140d08]"
                   style={{
                     bottom: -12 / zoom,
                     right: -12 / zoom,
@@ -7128,11 +7788,11 @@ export default function Editor({
                     });
                   }}
                 >
-                  <Maximize2 size={12} color="white" />
+                  <Maximize2 size={12} color="#140d08" />
                 </div>
 
                 <div
-                  className="absolute w-6 h-6 bg-[#f59e0b] rounded-full flex items-center justify-center cursor-ew-resize pointer-events-auto shadow-lg border-2 border-white"
+                  className="absolute w-6 h-6 bg-[#241811] rounded-md flex items-center justify-center cursor-ew-resize pointer-events-auto shadow-md border-2 border-[#f5c258]"
                   style={{
                     top: '50%',
                     right: -12 / zoom,
@@ -7152,11 +7812,11 @@ export default function Editor({
                     });
                   }}
                 >
-                  <ArrowRight size={12} color="white" />
+                  <ArrowRight size={12} color="#f5c258" />
                 </div>
 
                 <div
-                  className="absolute w-6 h-6 bg-[#f59e0b] rounded-full flex items-center justify-center cursor-ns-resize pointer-events-auto shadow-lg border-2 border-white"
+                  className="absolute w-6 h-6 bg-[#241811] rounded-md flex items-center justify-center cursor-ns-resize pointer-events-auto shadow-md border-2 border-[#f5c258]"
                   style={{
                     bottom: -12 / zoom,
                     left: '50%',
@@ -7176,24 +7836,25 @@ export default function Editor({
                     });
                   }}
                 >
-                  <ArrowDown size={12} color="white" />
+                  <ArrowDown size={12} color="#f5c258" />
                 </div>
 
-                {/* Close Handle */}
+                {/* Close / Lock Selection Handle */}
                 <div
-                  className="absolute w-6 h-6 bg-red-500 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto shadow-lg border-2 border-white"
+                  className="absolute w-6 h-6 bg-[#361614] hover:bg-[#5c201b] rounded-md flex items-center justify-center cursor-pointer pointer-events-auto shadow-md border-2 border-[#f5b4ad]"
                   style={{
                     top: -12 / zoom,
                     right: -12 / zoom,
                     transform: `scale(${1 / zoom})`,
                     transformOrigin: 'top right'
                   }}
+                  title="Concluir ajuste da foto (para desenhar por cima)"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     setReferenceImages(prev => prev.map(r => r.id === selectedRef.id ? { ...r, selected: false } : r));
                   }}
                 >
-                  <X size={12} color="white" />
+                  <Check size={12} color="#fff6e3" />
                 </div>
               </div>
             );
@@ -7226,62 +7887,48 @@ export default function Editor({
         </div>
       </div>
 
-      {/* Tool Panels */}
-      <AnimatePresence>
-        {!isPreviewMode && activePanel && activePanel !== "ajustes" && (
-          <motion.div
-            key={activePanel}
-            drag
-            dragListener={false}
-            dragControls={panelDragControls}
-            dragMomentum={false}
-            onDragEnd={(e, info) => {
-              const current = getPanelState(activePanel);
-              updatePanelState(activePanel, {
-                x: current.x + info.offset.x,
-                y: current.y + info.offset.y,
-              });
-            }}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{
-              x: getPanelState(activePanel).x,
-              y: getPanelState(activePanel).y,
-              opacity: 1,
-              scale: 1,
-            }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className={`absolute left-1/2 -translate-x-1/2 bottom-20 sm:bottom-24 landscape:bottom-auto landscape:top-1/2 landscape:-translate-y-1/2 landscape:left-1/2 landscape:-translate-x-1/2 bg-[var(--bg-panel)]/95 backdrop-blur-2xl rounded-3xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.7)] z-50 pointer-events-auto flex flex-col transition-all duration-300 ${
+      {/* Tool Panels (Zero-Lag GPU Drag) */}
+      {!isPreviewMode && activePanel && activePanel !== "ajustes" && !(activePanel === "frames" && timelineDocked) && (
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-end justify-center pb-20 sm:pb-24 landscape:items-center landscape:pb-0">
+          <div
+            ref={mainPanelRef}
+            onPointerDown={(e) => e.stopPropagation()}
+            className={`pixel-floating-panel rounded-lg pointer-events-auto flex flex-col relative shadow-[0_18px_46px_rgba(0,0,0,0.82)] ${
               !uiVisible ? "opacity-20 pointer-events-none" : ""
             }`}
             style={{
               width: getPanelState(activePanel).w,
-              maxWidth: "min(92vw, 460px)",
-              height: panelMinimized ? "46px" : getPanelState(activePanel).h,
-              maxHeight: "min(80vh, 520px)",
-              touchAction: "none",
+              maxWidth: "min(94vw, 460px)",
+              height: panelMinimized ? "44px" : getPanelState(activePanel).h,
+              maxHeight: "min(74vh, 500px)",
+              touchAction: isMainPanelDragging ? "none" : "manipulation",
             }}
           >
             {/* DRAG BORDERS (Outer edges) */}
-            <div className="absolute inset-0 pointer-events-none border-4 border-transparent rounded-2xl">
+            <div className="absolute inset-0 pointer-events-none border-4 border-transparent rounded-lg">
               {/* Top Drag */}
               <div
-                className="absolute top-0 left-4 right-4 h-2 cursor-move pointer-events-auto"
-                onPointerDown={(e) => panelDragControls.start(e)}
+                className="absolute top-0 left-4 right-4 h-2.5 cursor-grab active:cursor-grabbing pointer-events-auto"
+                style={{ touchAction: "none" }}
+                onPointerDown={startMainPanelDrag}
               />
               {/* Bottom Drag */}
               <div
-                className="absolute bottom-0 left-4 right-4 h-2 cursor-move pointer-events-auto"
-                onPointerDown={(e) => panelDragControls.start(e)}
+                className="absolute bottom-0 left-4 right-4 h-2.5 cursor-grab active:cursor-grabbing pointer-events-auto"
+                style={{ touchAction: "none" }}
+                onPointerDown={startMainPanelDrag}
               />
               {/* Left Drag */}
               <div
-                className="absolute left-0 top-4 bottom-4 w-2 cursor-move pointer-events-auto"
-                onPointerDown={(e) => panelDragControls.start(e)}
+                className="absolute left-0 top-4 bottom-4 w-2.5 cursor-grab active:cursor-grabbing pointer-events-auto"
+                style={{ touchAction: "none" }}
+                onPointerDown={startMainPanelDrag}
               />
               {/* Right Drag */}
               <div
-                className="absolute right-0 top-4 bottom-4 w-2 cursor-move pointer-events-auto"
-                onPointerDown={(e) => panelDragControls.start(e)}
+                className="absolute right-0 top-4 bottom-4 w-2.5 cursor-grab active:cursor-grabbing pointer-events-auto"
+                style={{ touchAction: "none" }}
+                onPointerDown={startMainPanelDrag}
               />
             </div>
 
@@ -7328,17 +7975,32 @@ export default function Editor({
             )}
 
             {/* Drag Handle & Minimize Header */}
-            <div className="flex items-center justify-between px-3 py-2 bg-white/5 border-b border-white/5 shrink-0">
+            <div className="flex items-center justify-between px-3 py-2 bg-[#362417] border-b-2 border-[#6e4826] shrink-0 rounded-t-[4px]">
               <div
-                className="flex items-center gap-2 cursor-grab active:cursor-grabbing p-1 hover:bg-white/5 rounded-lg transition-colors"
-                onPointerDown={(e) => panelDragControls.start(e)}
+                className="flex-1 flex items-center gap-2 cursor-grab active:cursor-grabbing px-1.5 py-1 hover:bg-[#4a3221] rounded transition-colors min-w-0 select-none"
+                style={{ touchAction: "none" }}
+                onPointerDown={startMainPanelDrag}
+                title="Arraste livremente para mover o painel"
               >
-                <GripVertical size={14} className="text-blue-500/60" />
-                <span className="text-[9px] font-black text-white/40 uppercase tracking-[0.2em]">
+                <GripVertical size={14} className="text-[#c4ad8d] shrink-0" />
+                <span className="text-[#f5c258] shrink-0">
+                  {activePanel === "pencil" ? (
+                    <PixelPencilIcon size={14} />
+                  ) : activePanel === "colors" || activePanel === "color" ? (
+                    <PixelPaletteIcon size={14} />
+                  ) : activePanel === "layers" ? (
+                    <PixelLayersIcon size={14} />
+                  ) : activePanel === "frames" ? (
+                    <PixelFramesIcon size={14} />
+                  ) : (
+                    <PixelSparklesIcon size={14} />
+                  )}
+                </span>
+                <span className="font-pixel text-[8px] sm:text-[9px] text-[#f6ead3] uppercase tracking-wider truncate">
                   {activePanel === "pencil"
-                    ? "Lápis"
+                    ? "Lápis & Pincel"
                     : activePanel === "colors" || activePanel === "color"
-                    ? "Cores"
+                    ? "Paleta & Cores"
                     : activePanel === "layers"
                     ? "Camadas"
                     : activePanel === "frames"
@@ -7348,18 +8010,41 @@ export default function Editor({
                     : activePanel}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 shrink-0">
+                {activePanel === "frames" && (
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      setTimelineDocked(true);
+                    }}
+                    title="Fixar Linha do Tempo na parte de baixo"
+                    className="p-1.5 bg-[#241811] hover:bg-[#4a3221] rounded transition-colors text-[#f5c258] border border-[#523722]"
+                  >
+                    <PanelBottom size={14} />
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    sound.playClick();
+                    updatePanelState(activePanel, { x: 0, y: 0 });
+                  }}
+                  title="Centralizar painel"
+                  className="p-1.5 bg-[#241811] hover:bg-[#4a3221] rounded transition-colors text-[#d8c29d] hover:text-[#ffe29a] border border-[#523722]"
+                >
+                  <PixelCompassIcon size={14} />
+                </button>
                 <button
                   onClick={() => {
                     sound.playClick();
                     setPanelMinimized(!panelMinimized);
                   }}
-                  className="p-1 hover:bg-white/10 rounded-lg transition-colors text-gray-400"
+                  title={panelMinimized ? "Expandir painel" : "Minimizar painel"}
+                  className="p-1.5 bg-[#241811] hover:bg-[#4a3221] rounded transition-colors text-[#d8c29d] hover:text-[#fff6e3] border border-[#523722]"
                 >
                   {panelMinimized ? (
-                    <Maximize2 size={16} />
+                    <Maximize2 size={15} />
                   ) : (
-                    <Minus size={16} />
+                    <Minus size={15} />
                   )}
                 </button>
                 <button
@@ -7367,14 +8052,16 @@ export default function Editor({
                     sound.playClick();
                     setActivePanel(null);
                   }}
-                  className="p-1 hover:bg-white/10 rounded-lg transition-colors text-gray-400"
+                  title="Fechar painel"
+                  className="p-1.5 bg-[#361614] hover:bg-[#5c201b] rounded transition-colors text-[#f5b4ad] hover:text-[#fff6e3] border border-[#8c3b32]"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               </div>
             </div>
 
             <div
+              style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
               className={`p-4 overflow-y-auto hide-scrollbar ${
                 panelMinimized ? "hidden" : "block"
               }`}
@@ -7383,12 +8070,12 @@ export default function Editor({
               {activePanel === "batch" && (
                 <div className="flex flex-col gap-5">
                   <div className="flex flex-col items-center gap-2 mb-2">
-                    <div className="p-3 bg-cyan-500/20 rounded-2xl text-cyan-400">
-                      <Zap size={28} className="fill-cyan-400" />
+                    <div className="p-3 bg-[#1b120c] border-2 border-[#523722] rounded-md text-[#f5c258]">
+                      <Zap size={26} className="fill-[#f5c258]" />
                     </div>
                     <div className="flex flex-col items-center">
-                      <h3 className="text-lg font-black uppercase tracking-tight text-white">Ações em Lote</h3>
-                      <span className="text-[9px] text-cyan-400 font-bold uppercase tracking-[0.2em]">Gerenciamento Inteligente 2-in-1</span>
+                      <h3 className="text-lg font-black uppercase tracking-tight text-[#f6ead3]">Ações em Lote</h3>
+                      <span className="text-[9px] text-[#e0a243] font-bold uppercase tracking-[0.2em]">Gerenciamento Inteligente 2-in-1</span>
                     </div>
                   </div>
 
@@ -7406,18 +8093,18 @@ export default function Editor({
                           sound.playClick();
                         }
                       }}
-                      className="group flex items-center justify-between p-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 transition-all"
+                      className="group flex items-center justify-between p-4 bg-[#1b120c] hover:bg-[#332318] rounded-md border-2 border-[#523722] transition-all"
                     >
                       <div className="flex items-center gap-4">
-                        <div className="p-2.5 bg-blue-500/20 rounded-xl text-blue-400 group-hover:scale-110 transition-transform">
+                        <div className="p-2.5 bg-[#243242] border border-[#5478a8] rounded text-[#84acd9] group-hover:scale-105 transition-transform">
                           <FolderHeart size={20} />
                         </div>
                         <div className="flex flex-col items-start">
-                          <span className="text-xs font-black uppercase text-white/90">Agrupar Guias</span>
-                          <span className="text-[9px] font-bold text-white/30 uppercase">Salva as guias atuais como um grupo</span>
+                          <span className="text-xs font-black uppercase text-[#f6ead3]">Agrupar Guias</span>
+                          <span className="text-[9px] font-bold text-[#9c8262] uppercase">Salva as guias atuais como um grupo</span>
                         </div>
                       </div>
-                      <Plus size={16} className="text-white/20 group-hover:text-blue-400" />
+                      <Plus size={16} className="text-[#9c8262] group-hover:text-[#f5c258]" />
                     </button>
 
                     {/* Action 2: Clear All Guides */}
@@ -7428,33 +8115,33 @@ export default function Editor({
                           sound.playClick();
                         }
                       }}
-                      className="group flex items-center justify-between p-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 transition-all"
+                      className="group flex items-center justify-between p-4 bg-[#1b120c] hover:bg-[#332318] rounded-md border-2 border-[#523722] transition-all"
                     >
                       <div className="flex items-center gap-4">
-                        <div className="p-2.5 bg-yellow-500/20 rounded-xl text-yellow-400 group-hover:scale-110 transition-transform">
+                        <div className="p-2.5 bg-[#3d2912] border border-[#8b5a2b] rounded text-[#f5c258] group-hover:scale-105 transition-transform">
                           <Compass size={20} />
                         </div>
                         <div className="flex flex-col items-start">
-                          <span className="text-xs font-black uppercase text-white/90">Limpar Guias</span>
-                          <span className="text-[9px] font-bold text-white/30 uppercase">Remove todas as linhas da tela</span>
+                          <span className="text-xs font-black uppercase text-[#f6ead3]">Limpar Guias</span>
+                          <span className="text-[9px] font-bold text-[#9c8262] uppercase">Remove todas as linhas da tela</span>
                         </div>
                       </div>
-                      <Trash2 size={16} className="text-white/20 group-hover:text-yellow-400" />
+                      <Trash2 size={16} className="text-[#9c8262] group-hover:text-[#f5b4ad]" />
                     </button>
                   </div>
 
                   {guideGroups.length > 0 && (
-                    <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-white/5">
-                      <span className="text-[9px] font-black uppercase text-white/30 px-1">Grupos de Guias Salvos</span>
+                    <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-[#523722]">
+                      <span className="text-[9px] font-black uppercase text-[#9c8262] px-1">Grupos de Guias Salvos</span>
                       <div className="flex flex-wrap gap-2">
                         {guideGroups.map(group => (
-                          <div key={group.id} className="flex items-center gap-1 bg-white/5 hover:bg-white/10 rounded-xl border border-white/5 p-2 transition-all">
+                          <div key={group.id} className="flex items-center gap-1 bg-[#1b120c] hover:bg-[#332318] rounded border border-[#523722] p-2 transition-all">
                             <button 
                               onClick={() => {
                                 setGuideLines(group.lines);
                                 sound.playClick();
                               }}
-                              className="text-[10px] font-black uppercase px-1 text-cyan-400"
+                              className="text-[10px] font-black uppercase px-1 text-[#f5c258]"
                             >
                               {group.name}
                             </button>
@@ -7595,123 +8282,195 @@ export default function Editor({
                 </div>
               )}
 
-              {/* SELECTION PANEL - Simplified & Professional */}
+              {/* SELECTION PANEL - Rustic Wood & Brass Complete Selection Studio */}
               {activePanel === "select" && (
-                <div className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-1 items-center mb-2">
-                    <div className="text-lg font-bold text-white tracking-tight uppercase">Seleção</div>
-                    <div className="text-[10px] text-[var(--accent-color)] font-black uppercase tracking-[0.2em]">Essencial</div>
+                <div className="flex flex-col gap-3.5 text-[#f6ead3]">
+                  {/* 1. Ferramentas de Seleção */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: "rect", label: "Retângulo" },
+                      { id: "magic-wand", label: "Varinha" },
+                      { id: "lasso", label: "Laço Livre" },
+                    ].map((tool) => (
+                      <button
+                        key={tool.id}
+                        onClick={() => {
+                          sound.playClick();
+                          setSelectType(tool.id as any);
+                        }}
+                        className={`py-2.5 px-2 rounded-md border-2 flex flex-col items-center justify-center gap-1.5 transition-all ${
+                          selectType === tool.id
+                            ? "bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]"
+                            : "bg-[#1b120c] hover:bg-[#332318] border-[#523722] text-[#d8c29d]"
+                        }`}
+                      >
+                        <PixelSelectIcon size={18} selectType={tool.id as any} />
+                        <span className="text-[9px] font-black uppercase">{tool.label}</span>
+                      </button>
+                    ))}
                   </div>
 
-                  {/* Tool Switch */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => { sound.playClick(); setSelectType("rect"); }}
-                      className={`py-3 rounded-xl border flex items-center justify-center gap-2 transition-all ${
-                        selectType === "rect" ? 'bg-[var(--accent-color)] text-white' : 'bg-white/5 border-white/10 text-gray-400'
-                      }`}
-                    >
-                      <div className={`w-3 h-3 border-2 border-dashed ${selectType === "rect" ? 'border-white' : 'border-gray-500'} rounded-sm`} />
-                      <span className="text-[9px] font-black uppercase">Retângulo</span>
-                    </button>
-                    <button
-                      onClick={() => { sound.playClick(); setSelectType("magic-wand"); }}
-                      className={`py-3 rounded-xl border flex items-center justify-center gap-2 transition-all ${
-                        selectType === "magic-wand" ? 'bg-[var(--accent-color)] text-white' : 'bg-white/5 border-white/10 text-gray-400'
-                      }`}
-                    >
-                      <Zap size={14} />
-                      <span className="text-[9px] font-black uppercase">Varinha</span>
-                    </button>
-                  </div>
-
-                  {/* Selection Mode Toggles */}
-                  <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
+                  {/* 2. Modos de Combinação */}
+                  <div className="grid grid-cols-3 gap-1.5 bg-[#1b120c] p-1.5 rounded-md border-2 border-[#120a06] shadow-[inset_0_0_0_1px_#523722]">
                     {(["replace", "add", "subtract"] as const).map((mode) => (
                       <button
                         key={mode}
-                        onClick={() => { setSelectMode(mode); sound.playClick(); }}
-                        className={`flex-1 py-2 text-[8px] font-black uppercase tracking-widest rounded-lg transition-all ${
-                          selectMode === mode 
-                            ? 'bg-[var(--accent-color)] text-white shadow-lg' 
-                            : 'text-white/30 hover:text-white'
+                        onClick={() => {
+                          setSelectMode(mode);
+                          sound.playClick();
+                        }}
+                        className={`py-2 text-[9px] font-black uppercase tracking-wider rounded border transition-all ${
+                          selectMode === mode
+                            ? "bg-[#8b5a2b] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503]"
+                            : "bg-[#241811] text-[#9c8262] hover:text-[#f6ead3] border-[#523722]"
                         }`}
                       >
-                        {mode === "replace" ? "Novo" : mode === "add" ? "Adicionar" : "Subtrair"}
+                        {mode === "replace" ? "Novo" : mode === "add" ? "+ Somar" : "- Subtrair"}
                       </button>
                     ))}
                   </div>
 
                   {selectType === "magic-wand" && (
-                    <div className="p-3 bg-white/5 rounded-xl border border-white/10 flex flex-col gap-2">
-                      <div className="flex justify-between text-[8px] font-black text-gray-400 uppercase tracking-widest">
-                        <span>Tolerância</span>
-                        <span>{selectionTolerance}</span>
+                    <div className="p-3 bg-[#1b120c] rounded-md border-2 border-[#120a06] shadow-[inset_0_0_0_1px_#523722] flex flex-col gap-2">
+                      <div className="flex justify-between text-[9px] font-black text-[#d8c29d] uppercase tracking-wider">
+                        <span>Tolerância da Varinha</span>
+                        <span className="text-[#f5c258]">{selectionTolerance}</span>
                       </div>
                       <input
                         type="range"
-                        min="0" max="255"
+                        min="0"
+                        max="255"
                         value={selectionTolerance}
                         onChange={(e) => setSelectionTolerance(parseInt(e.target.value))}
-                        className="w-full accent-[var(--accent-color)] h-1 rounded-full appearance-none bg-white/10"
+                        className="w-full accent-[#d48b28] cursor-pointer"
                       />
+                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                        <button
+                          onClick={() => {
+                            sound.playClick();
+                            setWandContiguous(true);
+                          }}
+                          className={`py-1.5 rounded border text-[9px] font-black uppercase ${
+                            wandContiguous
+                              ? "bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c]"
+                              : "bg-[#241811] text-[#9c8262] border-[#523722]"
+                          }`}
+                        >
+                          Área Contígua
+                        </button>
+                        <button
+                          onClick={() => {
+                            sound.playClick();
+                            setWandContiguous(false);
+                          }}
+                          className={`py-1.5 rounded border text-[9px] font-black uppercase ${
+                            !wandContiguous
+                              ? "bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c]"
+                              : "bg-[#241811] text-[#9c8262] border-[#523722]"
+                          }`}
+                        >
+                          Cor Global
+                        </button>
+                      </div>
                     </div>
                   )}
 
-                  {/* Quick Actions Grid */}
+                  {/* 3. Ações Rápidas */}
                   <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={selectAllMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all"
+                    >
+                      <Square size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase">Selecionar Tudo</span>
+                    </button>
+                    <button
+                      onClick={() => liftSelectionFromMask()}
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#2e2014] hover:bg-[#45301e] border-2 border-[#8b5a2b] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
+                    >
+                      <Move size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase text-[#ffe29a]">Mover Seleção</span>
+                    </button>
                     <button
                       onClick={copySelection}
                       disabled={!selection && !selectionMask}
-                      className="p-3 bg-white/5 border border-white/10 rounded-xl flex items-center gap-2 hover:bg-white/10 transition-all disabled:opacity-20"
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
                     >
-                      <Copy size={14} className="text-[var(--accent-color)]" />
+                      <Copy size={14} className="text-[#f5c258]" />
                       <span className="text-[9px] font-black uppercase">Copiar</span>
                     </button>
                     <button
                       onClick={handlePaste}
                       disabled={!clipboard}
-                      className="p-3 bg-white/5 border border-white/10 rounded-xl flex items-center gap-2 hover:bg-white/10 transition-all disabled:opacity-20"
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
                     >
-                      <ClipboardPaste size={14} className="text-green-400" />
+                      <ClipboardPaste size={14} className="text-[#9be89f]" />
                       <span className="text-[9px] font-black uppercase">Colar</span>
                     </button>
                     <button
-                      onClick={invertSelectionMask}
-                      disabled={!selectionMask}
-                      className="p-3 bg-white/5 border border-white/10 rounded-xl flex items-center gap-2 hover:bg-white/10 transition-all disabled:opacity-20"
+                      onClick={cutSelection}
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                      </svg>
+                      <Scissors size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase">Recortar</span>
+                    </button>
+                    <button
+                      onClick={fillSelectionMask}
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
+                    >
+                      <PaintBucket size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase">Pintar Seleção</span>
+                    </button>
+                    <button
+                      onClick={invertSelectionMask}
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
+                    >
+                      <Maximize2 size={14} className="text-[#f5c258]" />
                       <span className="text-[9px] font-black uppercase">Inverter</span>
                     </button>
                     <button
                       onClick={handleRotateSelection}
-                      disabled={!selection}
-                      className="p-3 bg-white/5 border border-white/10 rounded-xl flex items-center gap-2 hover:bg-white/10 transition-all disabled:opacity-20 col-span-2"
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                        <path d="M3 3v5h5" />
-                      </svg>
-                      <span className="text-[9px] font-black uppercase flex-1 text-center">Rotacionar 90°</span>
+                      <RotateCw size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase">Girar 90°</span>
+                    </button>
+                    <button
+                      onClick={() => flipSelection(true)}
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
+                    >
+                      <FlipHorizontal size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase">Espelhar H</span>
+                    </button>
+                    <button
+                      onClick={() => flipSelection(false)}
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] rounded-md flex items-center gap-2 transition-all disabled:opacity-30"
+                    >
+                      <FlipVertical size={14} className="text-[#f5c258]" />
+                      <span className="text-[9px] font-black uppercase">Espelhar V</span>
                     </button>
                     <button
                       onClick={clearSelectionMask}
-                      disabled={!selectionMask}
-                      className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center gap-2 hover:bg-red-500/20 transition-all disabled:opacity-20"
+                      disabled={!selection && !selectionMask}
+                      className="p-2.5 bg-[#361614] hover:bg-[#5c201b] border-2 border-[#8c3b32] rounded-md flex items-center gap-2 transition-all disabled:opacity-30 col-span-2 justify-center"
                     >
-                      <Trash2 size={14} className="text-red-400" />
-                      <span className="text-[9px] font-black uppercase">Apagar</span>
+                      <Trash2 size={14} className="text-[#f5b4ad]" />
+                      <span className="text-[9px] font-black uppercase text-[#f5b4ad]">Apagar Conteúdo Selecionado</span>
                     </button>
                   </div>
 
                   <button
-                    onClick={() => { setSelectionMask(null); setSelection(null); sound.playClick(); }}
-                    className="w-full py-3 bg-[var(--bg-element)] border border-white/5 text-white/50 hover:text-white rounded-xl text-[9px] font-black uppercase tracking-widest transition-all"
+                    onClick={deselectAll}
+                    className="w-full py-2.5 bg-[#1b120c] hover:bg-[#332318] border-2 border-[#523722] text-[#d8c29d] hover:text-[#fff6e3] rounded-md text-[9px] font-black uppercase tracking-widest transition-all"
                   >
-                    Deselecionar Tudo
+                    Desmarcar Tudo
                   </button>
                 </div>
               )}
@@ -8307,16 +9066,79 @@ export default function Editor({
                   setOnionSkinFuture={setOnionSkinFuture}
                   deleteAllFrames={deleteAllFrames}
                   isPlaying={isPlaying}
+                  onTogglePlay={() => setIsPlaying((p) => !p)}
                   isPro={isPro}
                   setShowUpgradeModal={setShowUpgradeModal}
+                  audioClips={audioClips}
+                  onOpenAudioFx={() => setShowAudioFxModal(true)}
+                  isDocked={timelineDocked}
+                  onToggleDock={() => setTimelineDocked((prev) => !prev)}
                 />
               )}
 
 
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
+
+      {/* Docked Bottom Animation Strip (when timelineDocked = true) */}
+      {!isPreviewMode && activePanel === "frames" && timelineDocked && uiVisible && (
+        <DockedTimelineStrip
+          frames={frames}
+          setFrames={setFrames}
+          currentFrame={currentFrame}
+          setCurrentFrame={setCurrentFrame}
+          addFrame={addFrame}
+          deleteFrame={deleteFrame}
+          width={width}
+          height={height}
+          fps={fps}
+          setFps={setFps}
+          onionSkin={onionSkin}
+          setOnionSkin={setOnionSkin}
+          isPlaying={isPlaying}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          audioClips={audioClips}
+          onOpenAudioFx={() => setShowAudioFxModal(true)}
+          onUndock={() => setTimelineDocked(false)}
+          onClose={() => setActivePanel(null)}
+        />
+      )}
+
+      {/* Audio FX & Music Studio Modal */}
+      <AudioFxPanel
+        isOpen={showAudioFxModal}
+        onClose={() => setShowAudioFxModal(false)}
+        framesCount={frames.length}
+        currentFrame={currentFrame}
+        setCurrentFrame={setCurrentFrame}
+        audioClips={audioClips}
+        setAudioClips={setAudioClips}
+        isPlaying={isPlaying}
+        onTogglePlay={() => setIsPlaying((p) => !p)}
+      />
+
+      {/* Estúdio Interativo Pixel Art Voxel 3D */}
+      <VoxelStudioModal
+        isOpen={showVoxelStudioModal}
+        onClose={() => setShowVoxelStudioModal(false)}
+        source2D={
+          showVoxelStudioModal
+            ? (() => {
+                const flat = new Array(width * height).fill("");
+                const layers = frames[currentFrame]?.layers || [];
+                for (const l of layers) {
+                  if (!l.visible) continue;
+                  for (let i = 0; i < l.data.length; i++) {
+                    if (l.data[i] && l.data[i] !== "transparent") flat[i] = l.data[i];
+                  }
+                }
+                return { pixels: flat, width, height, name: config.name };
+              })()
+            : null
+        }
+      />
       <AnimatePresence>
         {!isPreviewMode && activePanel === "resize" && (
           <AjustesPanel
@@ -8365,12 +9187,19 @@ export default function Editor({
             autoShadingActive={autoShadingActive}
             setAutoShadingActive={setAutoShadingActive}
             onCleanJaggies={() => {
-              if (currentLayerIndex >= 0 && currentLayerIndex < layers.length) {
-                const targetLayer = layers[currentLayerIndex];
+              const activeLayers = frames[currentFrame]?.layers || [];
+              if (currentLayer >= 0 && currentLayer < activeLayers.length) {
+                const targetLayer = activeLayers[currentLayer];
                 const { cleanedData, removedCount } = cleanPixelJaggies(targetLayer.data, width, height);
                 if (removedCount > 0) {
-                  updateLayerData(currentLayerIndex, cleanedData);
-                  sound.playSuccess?.();
+                  const newLayers = activeLayers.map((l, idx) =>
+                    idx === currentLayer ? { ...l, data: cleanedData } : l
+                  );
+                  const newFrames = [...frames];
+                  newFrames[currentFrame] = { ...newFrames[currentFrame], layers: newLayers };
+                  setFrames(newFrames);
+                  saveToHistory(newLayers, frames[currentFrame]?.texts || []);
+                  sound.playAction();
                 }
               }
             }}
@@ -8506,10 +9335,6 @@ export default function Editor({
                     </button>
                     <button
                       onClick={() => {
-                        if (!isPro) {
-                          setShowUpgradeModal(true);
-                          return;
-                        }
                         setExportResolution("hd");
                         sound.playClick();
                       }}
@@ -8522,14 +9347,10 @@ export default function Editor({
                        {exportResolution === "hd" && (
                            <div className="absolute inset-0 bg-white/20 opacity-50 animate-pulse pointer-events-none" />
                       )}
-                      HD {!isPro && <Lock size={12} className="inline ml-1 opacity-50" />}
+                      HD
                     </button>
                     <button
                       onClick={() => {
-                        if (!isPro) {
-                          setShowUpgradeModal(true);
-                          return;
-                        }
                         setExportResolution("4k");
                         sound.playClick();
                       }}
@@ -8542,15 +9363,12 @@ export default function Editor({
                        {exportResolution === "4k" && (
                            <div className="absolute inset-0 bg-white/20 opacity-50 animate-pulse pointer-events-none" />
                       )}
-                      4K {!isPro && <Lock size={12} className="inline ml-1 opacity-50" />}
+                      4K
                     </button>
                     <button
                       onClick={() => {
-                        if (!isPro) {
-                          setShowUpgradeModal(true);
-                          return;
-                        }
                         setExportResolution("8k");
+                        sound.playClick();
                       }}
                       className={`py-2 rounded-lg border transition-colors text-sm font-medium relative ${
                         exportResolution === "8k"
@@ -8558,15 +9376,12 @@ export default function Editor({
                           : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:text-white"
                       }`}
                     >
-                      8K {!isPro && <Lock size={10} className="inline ml-1 opacity-50" />}
+                      8K
                     </button>
                     <button
                       onClick={() => {
-                        if (!isPro) {
-                          setShowUpgradeModal(true);
-                          return;
-                        }
                         setExportResolution("16k");
+                        sound.playClick();
                       }}
                       className={`py-2 rounded-lg border transition-colors text-sm font-medium relative ${
                         exportResolution === "16k"
@@ -8574,7 +9389,7 @@ export default function Editor({
                           : "bg-[var(--bg-element)] border-[var(--border-strong)] text-[var(--text-muted)] hover:text-white"
                       }`}
                     >
-                      16K {!isPro && <Lock size={10} className="inline ml-1 opacity-50" />}
+                      16K
                     </button>
                   </div>
                 </div>
@@ -8807,99 +9622,189 @@ export default function Editor({
         )}
       </AnimatePresence>
 
-      {/* Deleted History Modal */}
+      {/* Dica de Primeira Vez da Lixeira (aparece 1x ao apagar ou desfazer algo) */}
+      <AnimatePresence>
+        {showTrashFirstTip && !showDeletedHistory && (
+          <motion.div
+            initial={{ opacity: 0, y: -16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.95 }}
+            className="fixed top-[68px] sm:top-[76px] left-1/2 -translate-x-1/2 z-[145] w-[320px] max-w-[92vw] pixel-floating-panel rounded-lg p-3.5 border-2 border-[#f5c258] shadow-[0_12px_34px_rgba(0,0,0,0.85)] text-[#f6ead3]"
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="p-2 rounded bg-[#361614] border border-[#f5c258] text-[#f5c258] shrink-0 animate-bounce">
+                <Trash2 size={16} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] font-black uppercase text-[#f5c258] leading-tight">
+                  Apagou ou desfez por acidente?
+                </div>
+                <p className="text-[11px] text-[#e2cfb0] mt-1 leading-snug">
+                  Fica salvo automaticamente na <strong>Lixeira</strong> lá em cima! Você pode recuperar camadas, quadros ou ações desfeitas quando quiser.
+                </p>
+                <div className="flex items-center gap-2 mt-2.5">
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      setShowTrashFirstTip(false);
+                      setShowDeletedHistory(true);
+                    }}
+                    className="px-2.5 py-1 rounded bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] text-[10px] font-black uppercase border border-[#f0c46c]"
+                  >
+                    Abrir Lixeira
+                  </button>
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      setShowTrashFirstTip(false);
+                    }}
+                    className="px-2.5 py-1 rounded bg-[#1b120c] hover:bg-[#332318] text-[#d8c29d] text-[10px] font-bold uppercase border border-[#523722]"
+                  >
+                    Entendi
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Lixeira de Itens Deletados e Desfeitos */}
       <AnimatePresence>
         {showDeletedHistory && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 bg-black/80 z-[150] flex items-center justify-center p-4"
             onClick={() => setShowDeletedHistory(false)}
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              initial={{ scale: 0.92, opacity: 0, y: 18 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="bg-[var(--bg-panel)] rounded-2xl p-6 max-w-md w-full border border-[var(--border-subtle)] shadow-2xl flex flex-col max-h-[80vh]"
+              exit={{ scale: 0.92, opacity: 0, y: 18 }}
+              className="pixel-floating-panel rounded-lg p-5 max-w-md w-full shadow-2xl flex flex-col max-h-[82vh] text-[#f6ead3]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                  <Trash2 size={24} className="text-red-400" /> Histórico de
-                  Exclusões
-                </h2>
+              <div className="flex justify-between items-center pb-3 mb-4 border-b-2 border-[#523722]">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded bg-[#361614] border border-[#8c3b32] text-[#f5b4ad]">
+                    <Trash2 size={18} />
+                  </div>
+                  <div>
+                    <h2 className="font-pixel text-xs sm:text-sm text-[#f6ead3] uppercase">
+                      Lixeira ({deletedHistory.length})
+                    </h2>
+                    <p className="text-[10px] text-[#9c8262] font-bold">
+                      Tudo que foi apagado ou desfeito neste projeto
+                    </p>
+                  </div>
+                </div>
                 <button
                   onClick={() => setShowDeletedHistory(false)}
-                  className="text-[var(--text-muted)] hover:text-white transition-colors p-2 rounded-full hover:bg-[var(--bg-element)]"
+                  className="p-1.5 bg-[#1b120c] hover:bg-[#38271c] text-[#d8c29d] hover:text-[#fff6e3] border border-[#523722] rounded transition-colors"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
 
               {deletedHistory.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center py-12 text-[var(--text-muted)]">
-                  <Trash2 size={48} className="mb-4 opacity-20" />
-                  <p className="text-lg font-medium">Nenhum item excluído</p>
+                <div className="flex-1 flex flex-col items-center justify-center py-12 text-[#9c8262]">
+                  <Trash2 size={44} className="mb-3 opacity-25" />
+                  <p className="text-sm font-bold text-[#d8c29d]">A lixeira está vazia</p>
+                  <p className="text-[11px] text-[#9c8262] mt-1 text-center">
+                    Camadas, quadros, limpezas e ações desfeitas aparecem aqui.
+                  </p>
                 </div>
               ) : (
-                <div className="flex-1 overflow-y-auto pr-2 space-y-3 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
                   {deletedHistory.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-[var(--bg-element)] border border-[var(--border-strong)] rounded-xl p-4 flex items-center justify-between group hover:border-[#555] transition-colors"
+                      className="bg-[#1b120c] border-2 border-[#523722] hover:border-[#8b5a2b] rounded-md p-3 flex items-center justify-between gap-2 transition-colors"
                     >
-                      <div>
-                        <div className="font-bold text-white">{item.name}</div>
-                        <div className="text-xs text-[var(--text-muted)] mt-1">
-                          {new Date(item.timestamp).toLocaleTimeString()} -{" "}
-                          {item.type === "clear"
-                            ? "Limpeza"
-                            : item.type === "layer"
-                            ? "Camada"
-                            : "Quadro"}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${
+                              item.type === "undo"
+                                ? "bg-[#2a3552] text-[#a7c7ff]"
+                                : item.type === "clear"
+                                ? "bg-[#4a2f14] text-[#f5c258]"
+                                : item.type === "layer"
+                                ? "bg-[#3b2040] text-[#e5a8f5]"
+                                : "bg-[#361614] text-[#f5b4ad]"
+                            }`}
+                          >
+                            {item.type === "undo"
+                              ? "Desfeito"
+                              : item.type === "clear"
+                              ? "Limpeza"
+                              : item.type === "layer"
+                              ? "Camada"
+                              : "Quadro"}
+                          </span>
+                          <span className="font-bold text-xs text-[#f6ead3] truncate">
+                            {item.name}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-[#9c8262] font-semibold mt-1">
+                          {new Date(item.timestamp).toLocaleTimeString()}
                         </div>
                       </div>
-                      <button
-                        onClick={() => restoreDeletedItem(item)}
-                        className="px-3 py-1.5 bg-[var(--accent-color)] hover:bg-[#2563eb] text-white text-sm font-bold rounded-lg transition-colors shadow-md"
-                      >
-                        Restaurar
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => restoreDeletedItem(item)}
+                          className="px-2.5 py-1.5 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] text-[10px] font-black uppercase rounded border border-[#f0c46c] shadow-[0_2px_0_#090503] active:translate-y-0.5 transition-all"
+                        >
+                          Restaurar
+                        </button>
+                        <button
+                          onClick={() => {
+                            sound.playClick();
+                            setDeletedHistory((prev) => prev.filter((i) => i.id !== item.id));
+                          }}
+                          title="Remover item da lixeira"
+                          className="p-1.5 bg-[#291312] hover:bg-[#5c201b] text-[#f5b4ad] rounded border border-[#7f1d1d]"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
 
               {deletedHistory.length > 0 && (
-                <div className="mt-6 pt-4 border-t border-[var(--border-subtle)]">
+                <div className="mt-4 pt-3 border-t-2 border-[#523722]">
                   {showClearHistoryConfirm ? (
-                    <div className="flex flex-col gap-3">
-                      <p className="text-sm text-red-400 font-medium text-center">
-                        Tem certeza que deseja excluir todo o histórico?
+                    <div className="flex flex-col gap-2.5">
+                      <p className="text-xs text-[#fca5a5] font-bold text-center">
+                        Tem certeza que deseja limpar toda a lixeira?
                       </p>
                       <div className="flex gap-2">
                         <button
                           onClick={() => setShowClearHistoryConfirm(false)}
-                          className="flex-1 p-3 bg-[var(--bg-element)] hover:bg-[#333] text-white font-bold rounded-xl transition-colors"
+                          className="flex-1 py-2.5 bg-[#1b120c] hover:bg-[#332318] text-[#f6ead3] font-bold text-xs rounded-md border border-[#523722] transition-colors"
                         >
                           Cancelar
                         </button>
                         <button
                           onClick={() => {
+                            sound.playClick();
                             setDeletedHistory([]);
                             setShowClearHistoryConfirm(false);
                           }}
-                          className="flex-1 p-3 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-red-500/20"
+                          className="flex-1 py-2.5 bg-[#7f1d1d] hover:bg-[#991b1b] text-[#fff6e3] font-black text-xs uppercase rounded-md border border-[#fca5a5]/40 transition-colors"
                         >
-                          Sim, Excluir
+                          Sim, Limpar Tudo
                         </button>
                       </div>
                     </div>
                   ) : (
                     <button
                       onClick={() => setShowClearHistoryConfirm(true)}
-                      className="w-full p-3 bg-[var(--bg-element)] hover:bg-red-500/20 text-red-400 hover:text-red-300 font-bold rounded-xl transition-colors border border-[var(--border-strong)] hover:border-red-500/50 flex items-center justify-center gap-2"
+                      className="w-full py-2.5 bg-[#361614] hover:bg-[#5c201b] text-[#fca5a5] font-black text-xs uppercase rounded-md transition-colors border-2 border-[#7f1d1d] flex items-center justify-center gap-2"
                     >
                       <Trash2 size={18} /> Limpar Histórico
                     </button>
@@ -8911,129 +9816,13 @@ export default function Editor({
         )}
       </AnimatePresence>
 
-      {/* Guidelines Modal */}
-      <AnimatePresence>
-        {showTutorials && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="relative w-full max-w-2xl bg-[var(--bg-surface)] text-white p-8 rounded-3xl shadow-2xl border border-white/10 max-h-[90vh] overflow-y-auto custom-scrollbar"
-            >
-              <div className="flex justify-between items-center mb-6 sticky top-0 bg-[var(--bg-surface)] z-10 pb-4 border-b border-[var(--border-subtle)]">
-                <h3 className="font-bold text-2xl flex items-center gap-2">
-                  <BookOpen className="text-[var(--accent-color)]" /> Diretrizes
-                  e Copyright
-                </h3>
-                <button
-                  onClick={() => setShowTutorials(false)}
-                  className="text-gray-400 hover:text-white p-2"
-                >
-                  <X size={24} />
-                </button>
-              </div>
-
-              <div className="space-y-6 text-sm text-[var(--text-secondary)] leading-relaxed font-sans">
-                <div>
-                  <h4 className="text-lg font-bold text-white mb-2">
-                    🐉 Sobre o Dragon Art
-                  </h4>
-                  <p>
-                    O Dragon Art é um aplicativo focado em criação de pixel art
-                    e animação, feito com carinho para oferecer um ambiente
-                    criativo, imersivo e direto ao ponto. Ele foi construído
-                    pensando na agilidade de desenhistas, tanto em dispositivos
-                    móveis quanto em computadores.
-                  </p>
-                </div>
-
-                <div>
-                  <h4 className="text-lg font-bold text-white mb-2">
-                    📜 Direitos Autorais e Copyright
-                  </h4>
-                  <p>
-                    O código base e design do aplicativo, incluindo a logo
-                    original e fundos temáticos, pertencem à equipe do Dragon
-                    Art.{" "}
-                    <b>As obras que você desenha no canvas são 100% suas.</b>{" "}
-                    Você detém todo o direito autoral, comercial e criativo dos
-                    pixels que criar e exportar usando o nosso editor.
-                  </p>
-                </div>
-
-                <div>
-                  <h4 className="text-lg font-bold text-white mb-2">
-                    🎨 Regras de Convivência
-                  </h4>
-                  <ul className="list-disc pl-5 space-y-1">
-                    <li>
-                      Sempre respeite e incentive as artes de outros membros.
-                    </li>
-                    <li>
-                      Compartilhe seu conhecimento! Ajude outros usuários a
-                      dominar atalhos.
-                    </li>
-                    <li>
-                      Não faça cópias não-autorizadas de artes sem dar os
-                      devidos créditos aos autores originais.
-                    </li>
-                  </ul>
-                </div>
-
-                <div>
-                  <h4 className="text-lg font-bold text-white mb-2">
-                    🚀 Boas Práticas
-                  </h4>
-                  <p>
-                    Utilize os gestos otimizados do Dragon Art para maior
-                    fluidez:
-                  </p>
-                  <ul className="list-disc pl-5 mt-2 space-y-1">
-                    <li>
-                      <b>Dois Toques Rápidos:</b> No fundo cinza (fora da folha)
-                      para Desfazer (Undo).
-                    </li>
-                    <li>
-                      <b>Dois Dedos:</b> Arraste para mover a folha, gire para
-                      rotacionar e belisque para dar zoom.
-                    </li>
-                    <li>
-                      <b>Menu Flutuante:</b> Segure o dedo sobre a folha ou o
-                      botão direito do mouse para acessar o anel de ferramentas
-                      rápidas.
-                    </li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="mt-8 flex flex-col gap-3">
-                <button
-                  onClick={() => setShowTutorials(false)}
-                  className="w-full px-6 py-4 bg-[var(--accent-color)] text-white font-black rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
-                >
-                  Entendi Tudo
-                </button>
-                <button
-                  onClick={() => { setShowTutorials(false); setIsTutorialOpen(true); }}
-                  className="w-full px-6 py-4 bg-white/5 hover:bg-white/10 text-white font-black rounded-xl transition-all flex items-center justify-center gap-2"
-                >
-                  <PlayCircle size={20} /> Assistir Tutorial do Editor
-                </button>
-              </div>
-
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-
-
+      {/* Drawing Tips & Interactive Guide Modal */}
+      <DrawingTipsModal
+        isOpen={showTutorials}
+        onClose={() => setShowTutorials(false)}
+        currentTool={currentTool}
+        onStartInteractiveTour={() => setIsTutorialOpen(true)}
+      />
 
       {/* Undo Delete Frame Animation */}
       {/* Tool Shortcut Indicator Toast */}
@@ -9116,34 +9905,18 @@ export default function Editor({
         )}
       </AnimatePresence>
 
-      {/* Indicador Flutuante de Rotação da Folha */}
-      <AnimatePresence>
-        {(rotation !== 0 || isRotateKeyDown) && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 left-1/2 -translate-x-1/2 z-[300] bg-black/90 backdrop-blur-md border border-[var(--accent-color)]/40 text-[var(--accent-color)] px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3"
-          >
-            <RotateCw size={18} className="animate-spin text-[var(--accent-color)]" />
-            <div className="flex flex-col">
-              <span className="text-[10px] font-black uppercase tracking-widest text-[var(--accent-color)]">
-                {isRotateKeyDown ? 'Gire no Scroll do Mouse / Arrasto' : 'Rotação Ativa'}
-              </span>
-              <span className="text-sm font-black text-white">
-                {Math.round(rotation)}°
-              </span>
-            </div>
-            <button
-              onClick={() => { sound.playClick(); setRotation(0); }}
-              className="px-2.5 py-1 bg-white/10 hover:bg-[var(--accent-color)] hover:text-white text-white text-[10px] font-black uppercase tracking-wider rounded-xl border border-white/20 transition-all active:scale-95"
-              title="Resetar Rotação para 0°"
-            >
-              Reset 0°
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Indicador Discreto de Rotação da Folha (Canto inferior esquerdo, não bloqueia o canvas) */}
+      {(Math.abs(Math.round(rotation)) >= 1 || isRotateKeyDown) && (
+        <button
+          onClick={() => { sound.playClick(); setRotation(0); }}
+          className="fixed bottom-[72px] left-2 landscape:bottom-2.5 landscape:left-16 z-[180] bg-[#140d08]/90 hover:bg-[#241811] border border-[#8b5a2b] text-[#f5c258] px-2 py-1 rounded-md shadow-lg flex items-center gap-1.5 text-[10px] font-black transition-transform active:scale-95"
+          title="Toque para resetar rotação para 0°"
+        >
+          <RotateCw size={11} className="shrink-0" />
+          <span>{Math.round(rotation)}°</span>
+          <span className="text-[#f5b4ad] text-[9px] ml-0.5">✕</span>
+        </button>
+      )}
 
       {/* Indicador Flutuante / Barra de Ajustes do Modo Seamless Tilemap (NA PARTE INFERIOR) */}
       <AnimatePresence>
@@ -9521,134 +10294,40 @@ export default function Editor({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[99999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 z-[99999] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setShowUpgradeModal(false)}
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 30 }}
+              initial={{ scale: 0.92, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 30 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-gradient-to-b from-[#1a1a2e] to-[#16213e] rounded-[32px] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl border border-yellow-400/30 text-left relative"
+              exit={{ scale: 0.92, opacity: 0, y: 20 }}
+              className="pixel-floating-panel rounded-lg w-full max-w-md p-6 text-center relative flex flex-col gap-4 text-[#f6ead3]"
               onClick={e => e.stopPropagation()}
             >
-              {/* Header */}
-              <div className="relative p-6 pb-2 text-center">
-                <button 
-                  onClick={() => setShowUpgradeModal(false)} 
-                  className="absolute top-4 right-4 p-2 text-white/40 hover:text-white transition-colors bg-white/5 rounded-full"
-                >
-                  <X size={20} />
-                </button>
-                <motion.div
-                  animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.1, 1] }}
-                  transition={{ duration: 3, repeat: Infinity }}
-                  className="w-16 h-16 bg-gradient-to-br from-yellow-400 to-amber-500 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-[0_0_35px_rgba(251,191,36,0.4)]"
-                >
-                  <Star size={32} className="text-black fill-black" />
-                </motion.div>
-                <h2 className="text-2xl font-black text-white uppercase tracking-wider">WyrmPIXEL PRO</h2>
-                <p className="text-xs text-yellow-300/70 font-bold mt-1">Desbloqueie todo o poder criativo do estúdio</p>
+              <button
+                onClick={() => setShowUpgradeModal(false)}
+                className="absolute top-3 right-3 p-1.5 text-[#d8c29d] hover:text-[#fff6e3] bg-[#1b120c] border border-[#523722] rounded"
+              >
+                <X size={18} />
+              </button>
+              <div className="w-14 h-14 bg-[#362417] border-2 border-[#f5c258] rounded-xl flex items-center justify-center mx-auto text-[#f5c258]">
+                <Star size={28} className="fill-[#f5c258]" />
               </div>
-
-              {/* Features List */}
-              <div className="px-6 py-3 space-y-2">
-                {[
-                  { icon: '📐', title: 'Exportação HD / 4K / 8K / 16K', desc: 'Resolução máxima para impressão e portfólio profissional' },
-                  { icon: '✨', title: 'Sem Marca D\'água', desc: 'Artes limpas, sem logos sobrepostos nas exportações' },
-                  { icon: '🏅', title: 'Selos & Badges PRO', desc: 'Destaque exclusivo no perfil e comunidade' },
-                  { icon: '📚', title: 'Camadas & Frames Ilimitados', desc: 'Sem limites de layers por frame para criações complexas' },
-                  { icon: '🎬', title: 'GIF HD / 4K', desc: 'Exporte animações em altíssima definição' },
-                  { icon: '🖼️', title: 'Sprite Sheet HD', desc: 'Exportação perfeita para desenvolvedores de jogos' },
-                  { icon: '🎨', title: 'Efeitos Avançados & Temas', desc: 'Filtros de imagem premium e personalização total' },
-                  { icon: '⚡', title: 'Suporte Prioritário', desc: 'Acesso antecipado a novas ferramentas e suporte VIP' },
-                ].map((feature, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center justify-between gap-3 p-2.5 bg-white/[0.03] rounded-xl border border-white/5"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-lg shrink-0">{feature.icon}</span>
-                      <div className="min-w-0">
-                        <h4 className="font-black text-white text-xs truncate">{feature.title}</h4>
-                        <p className="text-[10px] text-white/40 font-bold leading-tight truncate">{feature.desc}</p>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 bg-yellow-400/10 border border-yellow-400/30 text-yellow-300 text-[8px] font-black rounded-lg shrink-0 flex items-center gap-1">
-                      <Lock size={9} /> PRO
-                    </span>
-                  </div>
-                ))}
+              <div>
+                <h2 className="font-pixel text-sm text-[#f5c258] uppercase">DragonArt Completo</h2>
+                <p className="text-xs text-[#d8c29d] font-bold mt-1.5">
+                  Todos os recursos do estúdio — camadas ilimitadas, animações com 132 efeitos FX, temas e exportação HD — estão 100% liberados gratuitamente!
+                </p>
               </div>
-
-              {/* Seletor de Planos */}
-              <div className="px-6 py-4 space-y-3 bg-black/20 border-t border-white/10">
-                <div className="text-center">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-yellow-400 bg-yellow-400/10 px-2.5 py-0.5 rounded-full border border-yellow-400/20">
-                    ⚡ OFERTA ESPECIAL DE LANÇAMENTO
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Plano Mensal */}
-                  <div 
-                    onClick={() => {
-                      sound.playClick();
-                      window.open(CONFIG.STRIPE_PRO_LINK, '_blank');
-                      setShowUpgradeModal(false);
-                    }}
-                    className="p-3.5 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/10 hover:border-yellow-400/50 transition-all cursor-pointer flex flex-col justify-between gap-2 group"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-black uppercase text-white/50 tracking-wider">Mensal</span>
-                        <span className="text-[9px] text-white/30 line-through font-bold">R$ 29,90</span>
-                      </div>
-                      <div className="text-lg font-black text-white mt-0.5">
-                        R$ 14,90 <span className="text-[10px] text-white/40 font-normal">/mês</span>
-                      </div>
-                      <p className="text-[9px] text-white/40 leading-tight">Cancele quando quiser</p>
-                    </div>
-                    <button className="w-full py-1.5 bg-white/10 group-hover:bg-yellow-400 group-hover:text-black text-white text-[10px] font-black rounded-lg transition-all uppercase tracking-wider">
-                      Assinar
-                    </button>
-                  </div>
-
-                  {/* Plano Vitalício - Destaque */}
-                  <div 
-                    onClick={() => {
-                      sound.playClick();
-                      window.open(CONFIG.STRIPE_PRO_LINK, '_blank');
-                      setShowUpgradeModal(false);
-                    }}
-                    className="p-3.5 bg-gradient-to-br from-yellow-400/20 via-amber-500/25 to-yellow-500/20 hover:from-yellow-400/30 rounded-2xl border-2 border-yellow-400/70 transition-all cursor-pointer flex flex-col justify-between gap-2 relative overflow-hidden shadow-xl group"
-                  >
-                    <div className="absolute top-0 right-0 bg-yellow-400 text-black text-[7px] font-black px-1.5 py-0.5 rounded-bl-lg uppercase tracking-widest">
-                      80% OFF
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between pr-8">
-                        <span className="text-[9px] font-black uppercase text-yellow-300 tracking-wider flex items-center gap-1">
-                          👑 Vitalício
-                        </span>
-                        <span className="text-[9px] text-amber-200/40 line-through font-bold">R$ 299,00</span>
-                      </div>
-                      <div className="text-xl font-black text-amber-300 mt-0.5">
-                        R$ 49,90 <span className="text-[10px] text-amber-200/60 font-normal">único</span>
-                      </div>
-                      <p className="text-[9px] text-amber-100/80 font-bold leading-tight">Pague 1x e use PARA SEMPRE</p>
-                    </div>
-                    <button className="w-full py-2 bg-gradient-to-r from-yellow-400 to-amber-500 text-black text-[10px] font-black rounded-lg shadow-md group-hover:scale-105 transition-all uppercase tracking-wider flex items-center justify-center gap-1">
-                      <span>Adquirir Vitalício</span> 🚀
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="p-4 pt-0 text-center">
-                <p className="text-[9px] text-white/30 font-bold">Pagamento 100% seguro via Stripe • Acesso imediato no aplicativo</p>
-              </div>
+              <button
+                onClick={() => {
+                  sound.playClick();
+                  setShowUpgradeModal(false);
+                }}
+                className="w-full py-2.5 bg-[var(--accent-color)] hover:brightness-110 text-[#fff6e3] font-black text-xs uppercase tracking-wider rounded-md border-2 border-[#f0c46c] shadow-[0_2px_0_#090503]"
+              >
+                Continuar Criando
+              </button>
             </motion.div>
           </motion.div>
         )}
@@ -9863,91 +10542,3 @@ export default function Editor({
     </div>
   );
 }
-
-
-// Helper Components
-const ToolButton = ({
-  id,
-  icon,
-  active,
-  onClick,
-  color,
-  onPointerDown,
-  onPointerMove,
-  onPointerUp,
-  label,
-  shortcutKey,
-}: any) => {
-  const [isHovered, setIsHovered] = React.useState(false);
-
-  return (
-    <div 
-      className="flex flex-col items-center gap-0.5 shrink-0 relative"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      {/* Pixel Animated Label */}
-      <AnimatePresence>
-        {(isHovered || active) && label && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            className="absolute z-[100] pointer-events-none
-                       bottom-full mb-2 left-1/2 -translate-x-1/2
-                       landscape:bottom-auto landscape:mb-0 landscape:top-1/2 landscape:-translate-y-1/2 landscape:right-full landscape:mr-3 landscape:left-auto landscape:translate-x-0"
-          >
-            <div 
-              className="bg-black/90 text-[7px] font-black text-white px-2.5 py-1.5 rounded-sm border border-white/20 whitespace-nowrap shadow-xl uppercase tracking-widest"
-              style={{ 
-                fontFamily: "'Press Start 2P', cursive, monospace",
-                textShadow: "0 0 8px var(--accent-color)" 
-              }}
-            >
-              {label}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <button
-        onClick={(e) => {
-          sound.playClick();
-          if (onClick) onClick(e);
-        }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerLeave={onPointerUp}
-        onPointerCancel={onPointerUp}
-        className={`w-10 h-10 landscape:w-9 landscape:h-9 pixel-icon-btn ${
-          active ? "active" : ""
-        } relative`}
-      >
-        {icon}
-        {color && (
-          <div
-            className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 border-2 border-[#000]"
-            style={{ backgroundColor: color }}
-          />
-        )}
-        {shortcutKey && (
-          <div className="absolute top-0 right-0 -mt-1 -mr-1 bg-[var(--bg-surface)] text-[var(--text-primary)] text-[8px] font-bold px-0.5 rounded-sm border border-[var(--border-strong)] z-20 shadow-sm pointer-events-none uppercase hidden sm:block">
-            {shortcutKey}
-          </div>
-        )}
-      </button>
-      {label && (
-        <span
-          className="text-[8px] landscape:hidden text-[#e5e5e5] uppercase tracking-wider text-center leading-tight opacity-40"
-          style={{
-            textShadow:
-              "1px 1px 2px #000, -1px -1px 2px #000, 1px -1px 2px #000, -1px 1px 2px #000",
-          }}
-        >
-          {label}
-        </span>
-      )}
-    </div>
-  );
-};

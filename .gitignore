@@ -16,3 +16,4 @@ Ferramentas/interno/download_server/*.apk
 .vercel
 release_desktop/
 release.keystore
+dragonart.db*

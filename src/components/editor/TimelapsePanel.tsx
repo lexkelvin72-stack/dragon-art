@@ -134,27 +134,27 @@ export const TimelapsePanel: React.FC<TimelapsePanelProps> = ({
   };
 
   return (
-    <div className="w-[calc(100vw-2rem)] sm:w-[340px] max-h-[80vh] flex flex-col pointer-events-auto bg-[var(--bg-panel)]/95 backdrop-blur-3xl border border-[var(--border-strong)] rounded-3xl shadow-2xl overflow-hidden">
-      <div className="p-4 border-b border-[var(--border-strong)] flex justify-between items-center bg-black/20">
+    <div className="w-[calc(100vw-2rem)] sm:w-[340px] max-h-[80vh] flex flex-col pointer-events-auto pixel-floating-panel rounded-lg overflow-hidden">
+      <div className="p-4 border-b-2 border-[#523722] flex justify-between items-center bg-[#362417]">
         <div className="flex items-center gap-2">
-          <Video className="text-[var(--accent-color)]" size={20} />
-          <h3 className="text-sm font-black text-white uppercase tracking-wider">Gravar Processo</h3>
+          <Video className="text-[#f5c258]" size={20} />
+          <h3 className="text-sm font-black text-[#f6ead3] uppercase tracking-wider">Gravar Processo</h3>
         </div>
-        <button onClick={() => { sound.playClick(); onClose(); }} className="p-2 bg-white/5 hover:bg-white/10 rounded-xl transition-all">
-          <X size={16} className="text-gray-400" />
+        <button onClick={() => { sound.playClick(); onClose(); }} className="p-2 bg-[#241811] hover:bg-[#38271c] border border-[#523722] rounded transition-all">
+          <X size={16} className="text-[#d8c29d]" />
         </button>
       </div>
 
       <div className="p-4 flex flex-col gap-4 overflow-y-auto custom-scrollbar">
         {/* Controles de Gravação */}
-        <div className="bg-black/30 p-4 rounded-2xl border border-white/5 flex flex-col gap-4">
+        <div className="bg-[#1b120c] p-4 rounded-md border-2 border-[#523722] flex flex-col gap-4">
           <div className="flex justify-between items-center">
-            <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Resolução</span>
+            <span className="text-xs text-[#d8c29d] font-bold uppercase tracking-wider">Resolução</span>
             <select
               value={resolution}
               onChange={(e) => { sound.playClick(); setResolution(Number(e.target.value)); }}
               disabled={isRecording}
-              className="bg-[var(--bg-app)] text-xs text-white border border-white/10 rounded-lg px-2 py-1 outline-none disabled:opacity-50"
+              className="bg-[#140d08] text-xs text-[#f6ead3] border border-[#523722] rounded px-2 py-1 outline-none disabled:opacity-50"
             >
               <option value={720}>HD (720p)</option>
               <option value={1080}>Full HD (1080p)</option>
@@ -165,10 +165,10 @@ export const TimelapsePanel: React.FC<TimelapsePanelProps> = ({
 
           <button
             onClick={isRecording ? stopRecording : startRecording}
-            className={`w-full py-3 rounded-xl flex items-center justify-center gap-2 font-black uppercase text-xs transition-all shadow-lg active:scale-95 ${
+            className={`w-full py-3 rounded-md border-2 flex items-center justify-center gap-2 font-black uppercase text-xs transition-all active:translate-y-0.5 ${
               isRecording 
-                ? 'bg-red-500/20 text-red-500 border border-red-500/50 hover:bg-red-500/30' 
-                : 'bg-[var(--accent-color)] text-white hover:brightness-110'
+                ? 'bg-[#5c201b] text-[#f5b4ad] border-[#8c3b32] hover:bg-[#732822]' 
+                : 'bg-[var(--accent-color)] text-[#fff6e3] border-[#f0c46c] shadow-[0_2px_0_#090503] hover:brightness-110'
             }`}
           >
             {isRecording ? (
@@ -183,8 +183,8 @@ export const TimelapsePanel: React.FC<TimelapsePanelProps> = ({
           </button>
           
           {isRecording && (
-            <div className="flex items-center gap-2 justify-center text-red-500 text-[10px] uppercase tracking-widest font-bold">
-              <div className="w-2 h-2 rounded-full bg-red-500"></div>
+            <div className="flex items-center gap-2 justify-center text-[#f5b4ad] text-[10px] uppercase tracking-widest font-bold">
+              <div className="w-2 h-2 rounded-none bg-[#ea7865]"></div>
               Gravando Tela...
             </div>
           )}
@@ -192,9 +192,9 @@ export const TimelapsePanel: React.FC<TimelapsePanelProps> = ({
 
         {/* Lista de Vídeos */}
         <div className="flex flex-col gap-2">
-          <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-1">Vídeos Salvos</h4>
+          <h4 className="text-[10px] font-black text-[#9c8262] uppercase tracking-widest px-1">Vídeos Salvos</h4>
           {videos.length === 0 ? (
-            <div className="text-center text-xs text-gray-500 p-4 bg-white/5 rounded-xl border border-white/5 border-dashed">
+            <div className="text-center text-xs text-[#9c8262] p-4 bg-[#1b120c] rounded-md border border-[#523722] border-dashed">
               Nenhum processo gravado.
             </div>
           ) : (
@@ -203,11 +203,11 @@ export const TimelapsePanel: React.FC<TimelapsePanelProps> = ({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 key={video.id} 
-                className="flex items-center justify-between bg-black/20 p-3 rounded-xl border border-white/5 hover:border-white/10 transition-colors"
+                className="flex items-center justify-between bg-[#1b120c] p-3 rounded-md border border-[#523722] hover:border-[#8b5a2b] transition-colors"
               >
                 <div className="flex flex-col">
-                  <span className="text-xs text-white font-bold max-w-[150px] truncate" title={video.name}>{video.name}</span>
-                  <span className="text-[10px] text-gray-500">{video.resolution} • {new Date(video.timestamp).toLocaleDateString()}</span>
+                  <span className="text-xs text-[#f6ead3] font-bold max-w-[150px] truncate" title={video.name}>{video.name}</span>
+                  <span className="text-[10px] text-[#9c8262]">{video.resolution} • {new Date(video.timestamp).toLocaleDateString()}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <button onClick={() => handleDownload(video)} className="p-2 text-[var(--accent-color)] hover:bg-[var(--accent-color)]/20 rounded-lg transition-all" title="Salvar na Galeria">

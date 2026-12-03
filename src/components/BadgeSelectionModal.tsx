@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Check, Lock, Crown } from 'lucide-react';
+import { X, Check, Crown } from 'lucide-react';
 import { BADGES } from '../data/badges';
 
 interface BadgeSelectionModalProps {
@@ -8,95 +8,71 @@ interface BadgeSelectionModalProps {
   onClose: () => void;
   onSelect: (badgeId: string) => void;
   currentBadge?: string;
-  isPro: boolean;
+  isPro?: boolean;
 }
 
-export default function BadgeSelectionModal({ isOpen, onClose, onSelect, currentBadge, isPro }: BadgeSelectionModalProps) {
+export default function BadgeSelectionModal({ isOpen, onClose, onSelect, currentBadge }: BadgeSelectionModalProps) {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <div className="fixed inset-0 z-[6500] flex items-center justify-center p-4 bg-black/85">
           <motion.div
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+            initial={{ scale: 0.94, opacity: 0, y: 16 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className="bg-[#0a0a0a] border border-[#222] rounded-[2.5rem] max-w-2xl w-full relative shadow-2xl overflow-hidden"
+            exit={{ scale: 0.94, opacity: 0, y: 16 }}
+            className="pixel-floating-panel rounded-lg max-w-2xl w-full relative overflow-hidden"
           >
             {/* Header */}
-            <div className="p-8 border-b border-[#222] flex items-center justify-between bg-gradient-to-r from-yellow-500/5 to-transparent">
+            <div className="px-6 py-4 border-b-2 border-[#523722] flex items-center justify-between bg-[#362417]">
               <div>
-                <h2 className="text-2xl font-black text-white uppercase tracking-tighter flex items-center gap-3">
-                  Seus Selos <Crown className="text-yellow-500" size={24} />
+                <h2 className="font-pixel text-base text-[#f6ead3] uppercase tracking-wider flex items-center gap-2.5">
+                  Seus Selos <Crown className="text-[#f5c258]" size={20} />
                 </h2>
-                <p className="text-gray-500 text-sm font-medium">Exiba suas conquistas no seu perfil</p>
+                <p className="text-[#cbb292] text-xs font-medium mt-0.5">Todos os selos estão liberados gratuitamente para seu perfil</p>
               </div>
               <button 
                 onClick={onClose}
-                className="p-3 bg-[#111] hover:bg-[#222] text-gray-400 hover:text-white rounded-full transition-all border border-[#222]"
+                className="p-2 bg-[#1b120c] hover:bg-[#5c201b] text-[#d8c29d] hover:text-[#fff6e3] rounded-md transition-all border border-[#523722]"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
             {/* Grid */}
-            <div className="p-8 max-h-[60vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="p-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                 {BADGES.map((badge) => {
                   const isSelected = currentBadge === badge.id;
-                  const isLocked = badge.pro && !isPro;
 
                   return (
                     <motion.button
                       key={badge.id}
-                      whileHover={isLocked ? {} : { scale: 1.02, y: -4 }}
-                      whileTap={isLocked ? {} : { scale: 0.98 }}
-                      onClick={() => !isLocked && onSelect(badge.id)}
-                      className={`relative p-4 rounded-3xl border-2 transition-all text-left flex flex-col items-center gap-3 ${
+                      whileHover={{ scale: 1.02, y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => onSelect(badge.id)}
+                      className={`relative p-4 rounded-md border-2 transition-all text-left flex flex-col items-center gap-2.5 ${
                         isSelected 
-                          ? 'border-yellow-500 bg-yellow-500/5 shadow-[0_0_30px_rgba(234,179,8,0.1)]' 
-                          : isLocked 
-                            ? 'border-[#1a1a1a] bg-[#0d0d0d] opacity-60 cursor-not-allowed'
-                            : 'border-[#222] bg-[#111] hover:border-[#444]'
+                          ? 'border-[#f0c46c] bg-[#3b2819]' 
+                          : 'border-[#523722] bg-[#1b120c] hover:border-[#8b5a2b]'
                       }`}
                     >
-                      {/* Badge Image Container */}
-                      <div className="relative w-16 h-16 flex items-center justify-center">
-                        {badge.glow && !isLocked && (
-                          <motion.div 
-                            animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.6, 0.3] }}
-                            transition={{ duration: 3, repeat: Infinity }}
-                            className="absolute inset-0 rounded-full blur-xl pointer-events-none" 
-                            style={{ background: badge.glow }}
-                          />
-                        )}
+                      <div className="relative w-14 h-14 flex items-center justify-center">
                         <img 
                           src={badge.image} 
                           alt={badge.label} 
-                          className={`w-12 h-12 object-contain relative z-10 ${isLocked ? 'grayscale' : ''}`}
+                          className="w-12 h-12 object-contain relative z-10 image-pixelated"
                         />
-                        {isLocked && (
-                          <div className="absolute inset-0 flex items-center justify-center z-20">
-                            <Lock size={20} className="text-gray-500" />
-                          </div>
-                        )}
                       </div>
 
-                      {/* Label */}
                       <div className="text-center">
-                        <span className={`text-xs font-black uppercase tracking-widest ${isSelected ? 'text-yellow-500' : isLocked ? 'text-gray-600' : 'text-gray-400'}`}>
+                        <span className={`text-xs font-black uppercase tracking-wider ${isSelected ? 'text-[#f5c258]' : 'text-[#e8d5b7]'}`}>
                           {badge.label}
                         </span>
-                        {badge.pro && (
-                          <div className="flex items-center justify-center gap-1 mt-1">
-                            <span className="text-[10px] font-black bg-yellow-500 text-black px-1.5 py-0.5 rounded uppercase tracking-tighter">PRO</span>
-                          </div>
-                        )}
                       </div>
 
-                      {/* Selection Indicator */}
                       {isSelected && (
-                        <div className="absolute top-3 right-3 bg-yellow-500 p-1 rounded-full">
-                          <Check size={12} className="text-black" />
+                        <div className="absolute top-2 right-2 bg-[#c9721c] border border-[#f0c46c] p-1 rounded">
+                          <Check size={12} className="text-[#140d08]" strokeWidth={3} />
                         </div>
                       )}
                     </motion.button>
@@ -106,10 +82,10 @@ export default function BadgeSelectionModal({ isOpen, onClose, onSelect, current
             </div>
 
             {/* Footer */}
-            <div className="p-6 bg-[#050505] border-t border-[#222] flex justify-center">
+            <div className="p-4 bg-[#140d08] border-t-2 border-[#523722] flex justify-center">
               <button 
                 onClick={onClose}
-                className="px-10 py-4 bg-gradient-to-r from-yellow-400 to-yellow-600 text-black font-black uppercase text-xs tracking-widest rounded-xl hover:brightness-110 transition-all hover:scale-105 active:scale-95"
+                className="px-10 py-3 bg-[var(--accent-color)] border-2 border-[#f0c46c] text-[#fff6e3] font-black uppercase text-xs tracking-widest rounded-md hover:brightness-110 transition-all active:scale-95 shadow-[0_3px_0_#090503]"
               >
                 Confirmar Selo
               </button>

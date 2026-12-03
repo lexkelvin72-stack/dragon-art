@@ -43,6 +43,7 @@ class SoundEngine {
 
   private updateBgmState() {
     if (this.bgmAudio) {
+      this.bgmAudio.volume = 0.28;
       if (this.bgmEnabled) {
         this.bgmAudio.play().catch(() => {});
       } else {
